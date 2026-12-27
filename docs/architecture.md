@@ -41,6 +41,8 @@ Before choosing a format, the app refuses live streams, which would download wit
 | Duration | Within 1 second or 1% of the reported duration, whichever is larger |
 | Language | Checked when selecting, because saved files do not label it reliably |
 
+For segmented (HLS) videos, a missing piece fails the download. `yt-dlp` would otherwise leave it out without an error, and the checks above cannot notice, because the gap keeps its timing.
+
 ## Share links
 
 Facebook's `facebook.com/share/...` links redirect to the full link. The app resolves them itself:
@@ -86,6 +88,14 @@ Results for the sample videos, all confirmed by download:
 Size takes priority over codec. The app reports when a file uses AV1 or VP9.
 
 ## Retries
+
+### Broken downloads
+
+If the connection breaks while a file is downloading, `yt-dlp` continues from where it stopped, up to 3 times, after waiting 1, 2 and then 4 seconds. Server errors (HTTP 5xx) are treated the same way. Refused requests, such as a 403, and untrusted certificates are not retried.
+
+This must be set explicitly: the `yt-dlp` command retries 10 times by default, but the library does not retry at all.
+
+### Refused requests
 
 > The IPv4 rule and the 360p rule are built. The retry sequence is planned for Phase 2; for now a 403 is reported straight away.
 

@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Videos that were already saved are no longer reported as failed when the site cannot be reached.
+- A download that loses its connection continues where it stopped, up to three times. Before, one short break failed the video.
+- A segmented (HLS) video with a missing piece is reported as failed. Before, it could be saved with a gap and no warning.
 
 ## [0.0.1] - 2026-12-28
 

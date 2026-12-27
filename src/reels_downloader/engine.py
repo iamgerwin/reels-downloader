@@ -39,6 +39,7 @@ _NOTHING_FOUND = ("Requested format is not available", "No video formats found")
 # What yt-dlp says when a download keeps breaking. This is the only trace of the reason.
 _DOWNLOAD_BROKE = "[download] Got error"
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
+_DOWNLOAD_RETRIES = 3
 
 
 class _AlreadySaved(Exception):
@@ -104,6 +105,11 @@ def has_ipv4() -> bool:
 
 def file_name(link: VideoLink, quality: int) -> str:
     return f"{link.platform}_{link.id}_{quality}p.mp4"
+
+
+def _retry_wait(n: int) -> int:
+    """Seconds to wait before resuming a broken download: 1, 2, then 4. yt-dlp passes n by name."""
+    return 2**n
 
 
 def _is_connection_problem(text: str, cause: object) -> bool:
@@ -216,6 +222,13 @@ def download(
         "allowed_extractors": _EXTRACTORS,
         "js_runtimes": {name: {} for name in runtimes},
         "noplaylist": True,
+        # yt-dlp's command retries broken downloads, but its library does not unless told to.
+        # Refused requests (HTTP 403) are not repeated.
+        "retries": _DOWNLOAD_RETRIES,
+        "retry_sleep_functions": {"http": _retry_wait},
+        # A missing piece of a segmented video would otherwise be left out without an error, and
+        # the gap keeps its timing, so the duration check cannot notice it.
+        "skip_unavailable_fragments": False,
         "match_filter": check,
         "format": choose,
         "merge_output_format": "mp4",

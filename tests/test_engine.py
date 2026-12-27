@@ -1,10 +1,14 @@
 """Engine tests with a stand-in for yt-dlp and tiny real media files."""
 
+import http.server
 import shutil
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
+from yt_dlp import YoutubeDL
 from yt_dlp.networking.exceptions import (
     CertificateVerifyError,
     ProxyError,
@@ -270,6 +274,118 @@ def test_download_that_keeps_breaking_is_explained(fake, tmp_path, raw, shown):
     fake.error = f"ERROR: \r[download] Got error: {raw}. Giving up after 3 retries"
     with pytest.raises(ReelsError, match=shown):
         run(REEL, tmp_path)
+
+
+@pytest.fixture
+def serve(monkeypatch):
+    """Run yt-dlp's real downloader against a local server instead of a site."""
+    running = []
+
+    def start(handler, path, **details):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        running.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        link = f"http://127.0.0.1:{server.server_port}/{path}"
+        video = {**VIDEO, "acodec": "mp4a.40.2", "ext": "mp4", "url": link, **details}
+        info = {"id": REEL.id, "title": "x", "extractor": "x", "formats": [video]}
+
+        class LocalYoutubeDL(YoutubeDL):
+            def extract_info(self, url, download):
+                return self.process_ie_result({**info, "duration": 2.0}, download=download)
+
+        monkeypatch.setattr(engine, "YoutubeDL", LocalYoutubeDL)
+
+    yield start
+    for server in running:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def unreliable(monkeypatch, serve, tmp_path):
+    """A server that hangs up halfway through what is left of the file."""
+    make_media(tmp_path / "source.mp4")
+    content = (tmp_path / "source.mp4").read_bytes()
+
+    class Record:
+        hang_ups = 1
+        starts = ()
+        waits = ()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            start = int(self.headers.get("Range", "bytes=0-")[6:].split("-")[0])
+            Record.starts += (start,)
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(content) - start))
+            self.send_header("Content-Range", f"bytes {start}-{len(content) - 1}/{len(content)}")
+            self.end_headers()
+            stop = len(content)
+            if len(Record.starts) <= Record.hang_ups:
+                stop = (start + stop) // 2
+            self.wfile.write(content[start:stop])
+
+        def log_message(self, *_):
+            pass
+
+    real_sleep = time.sleep
+
+    def record_wait(seconds):
+        if seconds < 1:  # Python's own short waits, such as for ffmpeg to finish
+            real_sleep(seconds)
+        else:
+            Record.waits += (seconds,)
+
+    monkeypatch.setattr("time.sleep", record_wait)
+    serve(Handler, "video.mp4", protocol="http")
+    return Record
+
+
+@needs_ffmpeg
+def test_broken_download_resumes_where_it_stopped(unreliable, tmp_path):
+    assert run(REEL, tmp_path / "out").status is Status.SAVED
+    first, second = unreliable.starts
+    assert first == 0
+    assert second > 0
+    assert unreliable.waits == (1,)
+
+
+@needs_ffmpeg
+def test_download_that_never_recovers_fails_and_leaves_nothing(unreliable, tmp_path):
+    unreliable.hang_ups = 100
+    with pytest.raises(ReelsError, match="The connection to Facebook failed"):
+        run(REEL, tmp_path / "out")
+    assert len(unreliable.starts) == 4
+    assert unreliable.waits == (1, 2, 4)
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("complete", [True, False])
+def test_segmented_video_with_a_missing_piece_is_never_saved(serve, tmp_path, complete):
+    site = tmp_path / "site"
+    site.mkdir()
+    make_media(site / "source.mp4")
+    command = ["ffmpeg", "-v", "error", "-i", str(site / "source.mp4"), "-g", "5"]
+    command += ["-hls_time", "0.5", "-hls_list_size", "0", str(site / "video.m3u8")]
+    subprocess.run(command, check=True)
+    if not complete:
+        (site / "video1.ts").unlink()
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args):
+            super().__init__(*args, directory=str(site))
+
+        def log_message(self, *_):
+            pass
+
+    serve(Handler, "video.m3u8", protocol="m3u8_native")
+    if complete:
+        assert run(REEL, tmp_path / "out").status is Status.SAVED
+    else:
+        with pytest.raises(ReelsError, match="HTTP Error 404"):
+            run(REEL, tmp_path / "out")
+        assert list((tmp_path / "out").iterdir()) == []
 
 
 @pytest.mark.parametrize(
