@@ -36,19 +36,20 @@ Exit codes: `0` every link succeeded, `1` at least one failed, `2` invalid usage
 | `facebook.com/reel/ID` | Tested |
 | `m.facebook.com/reel/ID/?s=...` | Tested |
 | `facebook.com/watch/?v=ID` | Tested |
-| `facebook.com/share/r/CODE` | Needs testing with a real link |
-| `fb.watch/CODE` | Needs testing with a real link |
+| `facebook.com/share/v/CODE` | Tested |
+| `facebook.com/share/r/CODE` | Tested: redirects to the full link |
+| `fb.watch/CODE` | Best effort: both links tried led to a login page |
 
-The last two matter because they are share-link formats. If `yt-dlp` does not accept them, the app will follow the redirect to the full link first. Any other site is rejected.
+Share links are [resolved to the full link](architecture.md#share-links) first. Any other site is rejected.
 
 ## Output rules
 
-1. **MP4 containing both video and audio.** H.264 video and AAC audio are preferred because they play almost everywhere.
-2. **Quality means the short side.** These videos are portrait, so 720p is 720x1280. See [quality selection](architecture.md#quality-selection).
-3. **No upscaling.** If the requested quality does not exist, the closest suitable one is saved and the app reports the actual size.
+1. **MP4 with video and, if the source has it, audio.** H.264 video and AAC audio are preferred because they play almost everywhere. Some Reels are silent; those are saved with a note.
+2. **Quality means the short side.** Most of these videos are portrait, so 720p is 720x1280. Square videos work the same way. See [quality selection](architecture.md#quality-selection).
+3. **No upscaling.** If the requested quality does not exist, the closest suitable one is saved and the app reports the actual size. This is common on Facebook, where available sizes vary by Reel.
 4. **Original audio language.** Shorts can carry many auto-dubbed tracks. A dubbed track must never be saved silently.
 5. **Predictable names:** `{platform}_{id}_{quality}p.mp4`, for example `youtube_5DKndqOJ0c4_720p.mp4`. The quality in the name is the actual one.
-6. **Safe to rerun.** Duplicate links are downloaded once and finished files are skipped.
+6. **Safe to rerun.** Duplicate links are downloaded once, even when one is a share link, and finished files are skipped.
 7. **Independent links.** One failure does not stop the rest. A summary lists each result.
 
 ## Out of scope for v1

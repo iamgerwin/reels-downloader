@@ -20,6 +20,7 @@ Notes:
 - **ffmpeg is mandatory.** Without it, the test Short was selected at 360p with an Arabic dub, and only a warning was shown. The app must refuse to start if ffmpeg is missing.
 - **Node must be enabled explicitly**, because `yt-dlp` only turns on Deno by default. The app will do this.
 - **Bun is not a substitute.** `yt-dlp` has deprecated it and supports versions only up to 1.3.14.
+- **IPv4 is recommended for YouTube.** IPv6 requests were blocked during testing while IPv4 worked. The app will choose IPv4 automatically.
 - `yt-dlp`, `yt-dlp-ejs` and `curl_cffi` are Python dependencies and install with the app.
 
 ## Do I need an account?
@@ -31,6 +32,7 @@ Notes:
 | Public Reel or Short | No |
 | Age-restricted video | Yes |
 | Private, friends-only, group or members-only video | Yes, from an account that can already view it |
+| Facebook says "No video found" | Perhaps; the video may also be private or removed |
 | YouTube asks to "confirm you're not a bot" | Possibly; wait and retry first |
 
 ### If a login is needed

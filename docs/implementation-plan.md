@@ -1,12 +1,18 @@
 # Implementation plan
 
-Work starts once the decisions in [decisions.md](decisions.md) are approved. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). No code has been written yet. Each phase ends in a usable, tested state.
+
+## Before Phase 1
+
+- [ ] Install ffmpeg: `sudo apt install ffmpeg`
+- [ ] Confirm that this version merges the sample videos correctly
 
 ## Phase 1: Working downloader
 
 - Project setup, command-line options and prerequisite checks
-- Link validation and deduplication
-- Quality and audio selection
+- Link validation, Facebook share links and deduplication
+- Quality and audio selection inside a single `yt-dlp` pass
+- IPv4 for YouTube
 - Download, merge, verification and result summary
 
 **Done when**
@@ -14,22 +20,25 @@ Work starts once the decisions in [decisions.md](decisions.md) are approved. Eac
 - [ ] Both sample links download in one command at 480, 720 and 1080
 - [ ] Output sizes match the table in [architecture.md](architecture.md#quality-selection)
 - [ ] The sample Short is saved with `en-US` audio
+- [ ] A Reel link and its share link in one command produce one file
+- [ ] A silent Reel is saved with a note, not an error
 - [ ] Running without ffmpeg stops with install instructions
 - [ ] Running the same command again skips finished files
 
 ## Phase 2: Reliability
 
 - YouTube retry sequence and clear error categories
-- `facebook.com/share/r/` and `fb.watch` links
 - Browser cookies and cookie files
 - Parallel platforms, input files and `--json`
 
 **Done when**
 
-- [ ] Simulated 403 errors trigger each retry step in order
+- [ ] Simulated 403 errors trigger each retry step in order, then stop the YouTube batch
+- [ ] With the `web_embedded` client, the sample Short still selects `en-US`
+- [ ] Each message in the [error table](architecture.md#errors) maps to its category
 - [ ] A 360p dubbed-only response is never saved as a success
 - [ ] One failed link does not stop the others, and the exit code is `1`
-- [ ] Real examples of both share-link forms work
+- [ ] An `fb.watch` link that leads to a login page gives a clear message
 - [ ] Logs contain no cookies or signed links
 
 ## Phase 3: Release
@@ -46,7 +55,7 @@ Work starts once the decisions in [decisions.md](decisions.md) are approved. Eac
 
 ## Phase 4: Optional, based on need
 
-- `--h264` conversion for AV1 files
+- `--h264` conversion for AV1 and VP9 files
 - PO token provider support, if YouTube starts requiring it
 - Other sites, such as Instagram Reels
 
@@ -64,6 +73,7 @@ Live tests can fail because of site changes or blocked CI addresses, so they mus
 
 | Risk | Likelihood | Response |
 | --- | --- | --- |
+| YouTube blocks the connection (403) | High during heavy use | IPv4, one request at a time, limited retries, then stop |
 | YouTube changes break downloads | High | Easy updates, retries, scheduled live check |
 | YouTube requires PO tokens for default clients | Medium | Optional provider in Phase 4 |
 | Facebook page structure changes | Medium | Update `yt-dlp`; clear error message |

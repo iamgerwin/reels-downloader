@@ -1,25 +1,31 @@
 # Decisions
 
-Status is **Proposed** until approved. Add new entries at the end; when one changes, mark it **Superseded** and link its replacement.
+Add new entries at the end. When a decision changes, mark it **Superseded** and link its replacement.
+
+Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing.
 
 | # | Decision | Reason | Status |
 | --- | --- | --- | --- |
-| 1 | Use `yt-dlp` as the download engine | Tested on both sites and actively maintained | Proposed |
-| 2 | Write the app in Python, managed with `uv` | Direct access to format data for custom selection; already installed | Proposed |
-| 3 | Do not use Playwright for downloads | YouTube gives the browser no MP4; a browser adds nothing for Facebook | Proposed |
-| 4 | No login by default; browser cookies only on request | Public videos work signed out; accounts risk being banned | Proposed |
-| 5 | Require ffmpeg and a JavaScript runtime at startup | Without ffmpeg, quality and language degrade with only a warning | Proposed |
-| 6 | Measure quality by the short side, with a 15% allowance | Videos are portrait, and Facebook may have 540p but no 480p | Proposed |
-| 7 | Prefer H.264, but never lower the resolution to get it | Best compatibility while respecting the requested quality | Proposed |
-| 8 | Require the original audio language | Shorts can contain many dubbed tracks | Proposed |
-| 9 | Retry YouTube 403 errors with alternative clients | Failures are intermittent, and `yt-dlp` leaves this to wrappers | Proposed |
-| 10 | One worker per platform by default | Reading details dominates the time, and YouTube limits request rates | Proposed |
-| 11 | No upper version limit on `yt-dlp` | Site changes need quick updates | Proposed |
-| 12 | Keep the repository private at first | Easy to publish later, hard to undo | Proposed |
+| 1 | Use `yt-dlp` as the download engine | Tested on both sites and actively maintained | Accepted |
+| 2 | Write the app in Python, managed with `uv` | Direct access to format data for custom selection; already installed | Accepted |
+| 3 | Do not use Playwright for downloads | YouTube gives the browser no MP4; a browser adds nothing for Facebook | Accepted |
+| 4 | No login by default; browser cookies only on request | Public videos work signed out; accounts risk being banned | Accepted |
+| 5 | Require ffmpeg and a JavaScript runtime at startup | Without ffmpeg, quality and language degrade with only a warning | Accepted |
+| 6 | Measure quality by the short side, with a 15% allowance | Videos are portrait, and Facebook may have 540p but no 480p | Accepted |
+| 7 | Prefer H.264, but never lower the resolution to get it | Best compatibility while respecting the requested quality | Accepted |
+| 8 | Require the original audio language | Shorts can contain many dubbed tracks | Accepted |
+| 9 | Retry YouTube 403 errors with alternative clients | `yt-dlp` leaves retries to wrappers | Accepted, refined by 14 |
+| 10 | One worker per platform by default | Reading details dominates the time, and YouTube limits request rates | Accepted |
+| 11 | No upper version limit on `yt-dlp` | Site changes need quick updates | Accepted |
+| 12 | Keep the repository private at first | Easy to publish later, hard to undo | Superseded by 13 |
+| 13 | Public repository under the MIT license | Owner's choice | Accepted |
+| 14 | Use IPv4 for YouTube from the first attempt | IPv4 worked 8 of 8 times while IPv6 failed 8 of 8 | Accepted |
+| 15 | Select formats inside a single `yt-dlp` pass | Reusing already processed data broke Facebook's `hd` download | Accepted |
+| 16 | Resolve Facebook share links in the app | Avoids enabling `yt-dlp`'s any-website extractor, and removes tracking parameters | Accepted |
+| 17 | Save silent videos without treating them as errors | At least one public Reel has no audio | Accepted |
+| 18 | Keep AV1 or VP9 for Facebook 1080p | No tested Reel offered 1080p in H.264; converting is slower and loses quality | Accepted |
+| 19 | Command `reels-dl`, default folder `./downloads` | Short, and unused on PyPI on 2026-12-28 | Accepted |
 
 ## Open questions
 
-1. **Facebook 1080p:** is AV1 acceptable? The default is to keep it, since converting to H.264 is slower and loses some quality. An `--h264` option is planned for a later phase.
-2. **Command name:** `reels-dl` is proposed. It was unused on PyPI on 2026-12-28.
-3. **Default folder:** `./downloads` is proposed; a fixed folder such as `~/Videos/reels` is the alternative.
-4. **Publishing:** should the repository become public, and under which license?
+None block Phase 1. Items still to be tested are listed in [research.md](research.md#not-yet-tested).

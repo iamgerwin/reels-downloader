@@ -2,7 +2,81 @@
 
 Tested on 2026-12-28 with `yt-dlp` 2026.12.12, Node 26.15.1, Playwright 1.66.1 and a current ffmpeg build. Nothing was signed in.
 
-**Limits:** one video per platform, one network, one day. The results show the approach works; they are not a long-term success rate.
+Testing had two rounds. Round 1 used one video per site to choose an approach. Round 2 used more videos and failure cases to challenge the design, and changed it in several places.
+
+**Limits:** one network and one day. The results show the approach works; they are not a long-term success rate.
+
+# Round 2: challenging the design
+
+## Result
+
+The revised design completed **20 of 20 downloads**: 10 different Reels and 6 different Shorts, with the two original samples at all three qualities. Every file decoded without errors and matched the expected duration. A seventh Short was downloaded in an earlier run on Python 3.11.
+
+## What changed
+
+| Finding | Design change |
+| --- | --- |
+| YouTube blocked IPv6 but not IPv4 | Use IPv4 for YouTube from the start |
+| Reusing format data broke Facebook `hd` downloads | Select formats inside one `yt-dlp` pass |
+| The `web_embedded` client led to an Arabic dub | Check language before codec |
+| A share link pointed to a Reel already in the list | Remove duplicates after resolving links |
+| Share links need `yt-dlp`'s any-website extractor | Resolve them in the app instead |
+| One Reel had no audio | Accept silent videos |
+| One Reel's `hd` was only 480p | Always read the real size |
+
+### YouTube 403 errors follow the connection type
+
+After a burst of test requests, YouTube started returning 403. Changing clients did not reliably help, but forcing IPv4 did. Alternating the two on the same videos:
+
+| Connection | First 6 videos | About 15 minutes later | Total |
+| --- | --- | --- | --- |
+| IPv4 | 6 of 6 worked | 2 of 2 | **8 of 8** |
+| IPv6 | 0 of 6 worked | 0 of 2 | **0 of 8** |
+
+`yt-dlp` maintainers report the same pattern in [#18226](https://github.com/yt-dlp/yt-dlp/issues/18226), although one user there was blocked on both. IPv4 can probably be blocked too, so retries and pacing still matter.
+
+Over IPv4, the default, `default,-visionos`, `visionos` and `web_embedded` clients all worked.
+
+### Available qualities
+
+**Shorts (10 tested, 7 channels):** all offered H.264 at 480p, 720p and 1080p. Six had 20 or more audio languages.
+
+**Reels (10 public ones tested):** sizes varied.
+
+| Sizes offered | Reels |
+| --- | --- |
+| 360, 540, 720, 1080 | 5 |
+| 360, 720, 1080 | 1 |
+| 480, 720 | 3, two of them square |
+| 360, 480 | 1 |
+
+- None of the six Reels with 1080p offered it in H.264. Five used AV1 and one used VP9.
+- A 480p request can therefore return 360p, 480p or 540p.
+
+### Failure cases
+
+| Case | Response |
+| --- | --- |
+| Age-restricted Reel (3 tested) | Clear login message |
+| Unavailable Reel (3) and invalid Reel ID (1) | The same "No video found" message for all |
+| Invalid, private and age-restricted Shorts links | Three distinct, clear messages |
+| Unsupported site | Rejected immediately without a request |
+
+### Parallel YouTube requests
+
+Reading details for six Shorts took 48.6 s one at a time and 33.2 s with three workers. Another test was running at the time, so treat this as indicative. Each video took longer in parallel, so the gain is modest.
+
+## Not yet tested
+
+| Item | Why | When |
+| --- | --- | --- |
+| Downloads with browser cookies | Needs the owner's signed-in account | Phase 2, with consent |
+| A working `fb.watch` link | Both links found led to a login page | Phase 2, if one is available |
+| Ubuntu's own ffmpeg 8.0.1 package | Not installed yet; a newer build was used | Start of Phase 1 |
+| macOS and Windows | No machine available | Phase 3, through CI |
+| Reliability over days or weeks | Needs time | Phase 3, scheduled check |
+
+# Round 1: choosing an approach
 
 ## Download results
 
@@ -43,7 +117,7 @@ The sample Reel offered:
 | DASH | 1080x1920 | AV1 | No |
 
 - There is no exact 480p version.
-- `yt-dlp` reports no dimensions or codec for `sd` and `hd`, which is why the 480p request returned 720p. `ffprobe` can read them from the remote link in about 0.2 s without downloading the video.
+- In round 1, `yt-dlp` reported no dimensions or codec for `sd` and `hd`, which is why the 480p request returned 720p. `ffprobe` can read them from the remote link in about 0.2 s without downloading the video.
 - 1080p was AV1 only, which some older devices and editors cannot play.
 
 ### 3. Dubbed audio can be chosen by accident
@@ -52,7 +126,7 @@ The sample Short had more than 20 audio languages; the original is `en-US`. YouT
 
 ### 4. YouTube sometimes returns HTTP 403
 
-The first of 27 requests with default settings failed with 403 from both default clients. The other 26 succeeded, as did three using the workaround below.
+The first of 27 requests with default settings failed with 403 from both default clients. The other 26 succeeded, as did three using the workaround below. [Round 2](#youtube-403-errors-follow-the-connection-type) explains more.
 
 This matches open `yt-dlp` reports: [#18226](https://github.com/yt-dlp/yt-dlp/issues/18226) (403 while reading video details) and [#18323](https://github.com/yt-dlp/yt-dlp/issues/18323) (403 while downloading). Maintainers say retrying after a 403 belongs in an external wrapper, and suggest `player_client=default,-visionos` as a workaround.
 
@@ -110,7 +184,7 @@ YouTube increasingly requires a "proof of origin" token for some clients. The de
 
 ## Design check
 
-A throwaway script confirmed that one Python process can read the available formats, choose one, and download it without requesting the details again. It worked for both sites, one at a time and in parallel.
+A throwaway script confirmed that one Python process can handle both sites, one at a time and in parallel. Round 2 showed that its method of reusing format data is unsafe and replaced it with a [single pass](architecture.md#one-pass-only).
 
 ## Sources
 
@@ -120,4 +194,5 @@ A throwaway script confirmed that one Python process can read the available form
 - [YouTube extractor notes](https://github.com/yt-dlp/yt-dlp/wiki/Extractors)
 - [Facebook extractor source](https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/facebook.py)
 - [Facebook login errors, #18016](https://github.com/yt-dlp/yt-dlp/issues/18016)
+- [YouTube API 403 errors, #18226](https://github.com/yt-dlp/yt-dlp/issues/18226)
 - [YouTube SABR-only sessions, #17666](https://github.com/yt-dlp/yt-dlp/issues/17666)

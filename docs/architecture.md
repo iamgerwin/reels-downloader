@@ -3,32 +3,65 @@
 ## Flow
 
 ```text
-links -> validate and deduplicate -> read formats -> select -> download -> merge -> verify -> save
-                                          ^                       |
-                                          +---- retry on 403 -----+
+links -> validate -> follow share links -> deduplicate
+      -> read formats + select + download (one yt-dlp pass) -> merge -> verify -> save
+                          ^                       |
+                          +---- retry on 403 -----+
 ```
 
 1. **Check prerequisites.** Stop with install instructions if ffmpeg, ffprobe or a supported JavaScript runtime is missing.
-2. **Validate links.** Accept only known Facebook and YouTube forms, extract the video ID, and remove duplicates.
-3. **Read formats** through `yt-dlp` without downloading.
-4. **Select** video and audio using the rules below.
-5. **Download** to a temporary name in the output folder.
+2. **Validate links.** Accept only the known Facebook and YouTube forms.
+3. **Follow share links.** See [Share links](#share-links).
+4. **Deduplicate** by platform and video ID. This must come after step 3, because a share link and a Reel link can be the same video.
+5. **Read, select and download** in one `yt-dlp` pass, to a temporary name in the output folder.
 6. **Merge** into MP4 without re-encoding.
 7. **Verify** with `ffprobe`, then rename to the final name. An incomplete file never has a final name.
 
+### One pass only
+
+Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.
+
+### Verification
+
+| Check | Rule |
+| --- | --- |
+| Video | One video stream whose size matches the selected format |
+| Audio | Present if the source offered audio; some Reels are silent |
+| Duration | Within 1 second of the reported duration |
+| Language | Checked when selecting, because saved files do not label it reliably |
+
+## Share links
+
+Facebook's `facebook.com/share/...` links redirect to the full link. The app resolves them itself:
+
+1. Send a `HEAD` request without a browser-style User-Agent. A browser-style one returned HTTP 400.
+2. Accept the result only if it is a supported `facebook.com` video link.
+3. Extract the video ID and discard everything else. Facebook adds tracking parameters to the redirect.
+4. If it leads to a login page, report that the link needs a login or has expired.
+
+`yt-dlp` can follow these links too, but only through its generic extractor, which accepts any website. That extractor stays disabled.
+
 ## Quality selection
 
-For each video format, `short_side = min(width, height)`. If Facebook gives no dimensions, read them with `ffprobe` first.
+For each video format, `short_side = min(width, height)`. If Facebook gives no dimensions, read them with `ffprobe` first. Never assume a size from the names `sd` and `hd`: one tested Reel's `hd` was 480p.
 
 1. Keep formats where `short_side <= requested x 1.15`.
 2. Choose the size closest to the request.
 3. If nothing qualifies, use the smallest size available.
-4. Within that size, prefer H.264, then direct HTTPS over HLS, then the higher bitrate.
-5. For audio, require the original language when languages are labelled, then prefer AAC, then the higher bitrate.
+4. Within that size, choose by this order:
+   1. Original language, for formats that already include audio
+   2. H.264
+   3. Standard dynamic range
+   4. Direct HTTPS over HLS
+   5. Higher bitrate
+5. If the video has no audio of its own, add the best separate track: original language, then AAC, then higher bitrate.
+6. If the source has no audio at all, save the video without it and say so.
+
+**Language must come before codec.** With the `web_embedded` client, YouTube offers one combined file per language. The first version of these rules picked an Arabic dub there; checking language first picks the original.
 
 The 15% allowance lets Facebook's 540p satisfy a 480p request.
 
-Expected results for the sample videos:
+Results for the sample videos, all confirmed by download:
 
 | Requested | YouTube | Facebook |
 | --- | --- | --- |
@@ -36,42 +69,52 @@ Expected results for the sample videos:
 | 720 | 720x1280, H.264 | 720x1280, H.264 (`hd`) |
 | 1080 | 1080x1920, H.264 | 1080x1920, AV1 |
 
-Size takes priority over codec. The app reports when a file uses AV1.
+Size takes priority over codec. The app reports when a file uses AV1 or VP9.
 
 ## Retries
 
-YouTube 403 errors need a fresh set of links, so each retry starts again from reading formats.
+**YouTube requests use IPv4 from the first attempt** (`source_address` set to `0.0.0.0`). In testing, IPv6 was blocked while IPv4 kept working. If the machine has no IPv4 connection, the app uses the system default.
+
+Each retry starts again from reading formats, because a 403 needs a fresh set of links.
 
 | Attempt | YouTube clients | Wait before |
 | --- | --- | --- |
 | 1 | `yt-dlp` defaults | none |
 | 2 | `default,-visionos` | 5 s |
-| 3 | `web_embedded,visionos` | 15 s |
+| 3 | `web_embedded` | 30 s |
 
+- All three worked over IPv4 when tested separately. `web_embedded` only works for videos that allow embedding.
+- If all three fail, stop sending YouTube requests for the rest of the batch and suggest trying again later. A blocked address can stay blocked for 20 minutes or more, and further requests may prolong it.
 - A result limited to 360p when more was requested counts as a failed attempt. After the last attempt it may be saved with a clear warning, but only if its audio is the original language.
-- Facebook retries network errors only. A login or "not available" response fails immediately with a suggestion to check the link while signed out, then use cookies.
+- Facebook retries network errors only. A login or "not available" response fails immediately.
 - Cookies are never used unless requested on the command line.
 
-These client names will change over time, so they belong in one configuration constant.
+Client names will change over time, so they belong in one configuration constant.
 
 ## Parallel downloads
 
 One worker per platform by default, so YouTube and Facebook run side by side while each site gets one request at a time. Large YouTube batches add a 5 s delay between videos. Each worker uses its own `YoutubeDL` instance.
 
+`--jobs` raises the limit, but the gain is modest and more requests raise the risk of a block.
+
 ## Errors
 
-| Category | Message should say |
-| --- | --- |
-| Unsupported link | Which link forms are accepted |
-| Login or age restriction | How to use `--cookies-from-browser` |
-| Removed or private | Check that it opens in a browser |
-| Rate limited or 403 | Retries were used; wait, then update |
-| Site format changed | Run the update command |
-| Missing prerequisite | The exact install command |
+`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is.
+
+| Observed message | Category | What the app should say |
+| --- | --- | --- |
+| `age-restricted and requires authentication`, `Sign in to confirm your age` | Login needed | How to use `--cookies-from-browser` |
+| `Private video` | Private | Needs an account that can view it |
+| `This video is unavailable` | Removed or wrong link | Check that it opens in a browser |
+| Facebook `No video found` | Unclear | Removed, private or login needed; Facebook does not say which |
+| `HTTP Error 403` | Blocked | Retries were used; try again later, then update |
+| `No suitable extractor` | Unsupported link | Which link forms are accepted |
+
+A YouTube block can also surface as `Requested format is not available`, with the 403 only in an earlier warning. The app must collect warnings to classify this correctly.
 
 ## Security
 
-- Restrict `yt-dlp` to its Facebook and YouTube extractors.
+- Restrict `yt-dlp` with `allowed_extractors` to `youtube`, `facebook` and `facebook:reel`.
 - Ignore the user's global `yt-dlp` configuration so behaviour is predictable.
 - Build file names from the platform and validated ID, never the video title.
 - Never log cookies or signed media links, including in verbose mode.
@@ -81,16 +124,16 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 ```text
 src/reels_downloader/
   cli.py        options, output, exit codes
-  links.py      validation and deduplication
-  formats.py    quality and audio selection (no network access)
-  engine.py     yt-dlp integration and retries
+  links.py      validation, share links, deduplication
+  formats.py    quality and audio selection
+  engine.py     yt-dlp integration, retries, error categories
   media.py      ffmpeg and ffprobe checks
   models.py     shared data types
 tests/
   fixtures/     saved format lists with signed links removed
 ```
 
-`links.py` and `formats.py` hold most of the logic and can be tested without a network.
+`formats.py` receives any probed sizes as input, so it needs no network and can be tested with saved format lists.
 
 ## Installation and updates
 

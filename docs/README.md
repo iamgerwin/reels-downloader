@@ -8,14 +8,15 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 | [prerequisites.md](prerequisites.md) | What to install, whether a login is needed, legal and account risk |
 | [research.md](research.md) | Test results behind the design, including the Playwright evaluation |
 | [architecture.md](architecture.md) | Download flow, quality selection, retries, code layout |
-| [decisions.md](decisions.md) | Decision log and open questions |
+| [decisions.md](decisions.md) | Decision log |
 | [implementation-plan.md](implementation-plan.md) | Build phases, acceptance checks, risks |
 
 ## Summary
 
-- **Login:** not needed for public videos. Both sample links downloaded at 480p, 720p and 1080p settings without an account.
+- **Login:** not needed for public videos. Ten Reels and seven Shorts were downloaded without an account.
 - **Engine:** Python app using `yt-dlp` as a library, with `ffmpeg` to merge video and audio.
 - **Playwright:** not used for downloading. On YouTube the browser only receives a proprietary stream, not an MP4.
-- **Main risk:** YouTube changes often and sometimes rejects requests with HTTP 403. The app needs retries and an easy way to update `yt-dlp`.
+- **Main risk:** YouTube changes often and can block a connection with HTTP 403. The app uses IPv4, retries carefully, and needs an easy way to update `yt-dlp`.
+- **Status:** decisions approved, two rounds of testing done, ready for Phase 1.
 
-Research date: 2026-12-28.
+Research date: 2026-12-28 (both rounds).
