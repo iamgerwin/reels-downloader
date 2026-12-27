@@ -11,6 +11,7 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 | [architecture.md](architecture.md) | Download flow, quality selection, retries, code layout |
 | [decisions.md](decisions.md) | Decision log |
 | [implementation-plan.md](implementation-plan.md) | Build phases, acceptance checks, risks |
+| [retrospective.md](retrospective.md) | Lessons from real use, open items, edge cases and assumptions |
 
 ## Summary
 
@@ -21,6 +22,10 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 - **Status:** Phase 1, the working downloader, is released as [0.0.1](../CHANGELOG.md). Phase 2 is next.
 
 Research date: 2026-12-28 (both rounds).
+
+## After a release or notable run
+
+Add an entry to [retrospective.md](retrospective.md): what went well, what went wrong and why, what to keep, and what to improve. Then move lasting rules to the decisions and architecture, and scheduled work to the plan.
 
 ## Making a release
 

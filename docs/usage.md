@@ -19,7 +19,7 @@ Quality refers to the **short side** of the video, so a portrait 720p video is 7
 
 - If the requested size does not exist, the closest suitable one is saved and the app tells you. This is common on Facebook. For example, asking for 480p may give you 540p or 360p.
 - Videos are never enlarged.
-- H.264 is preferred because it plays almost everywhere. Facebook 1080p usually comes only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
+- H.264 is preferred because it plays almost everywhere. Facebook's 1080p, and the 540p you may get when asking for 480p, usually come only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
 
 ## Files
 

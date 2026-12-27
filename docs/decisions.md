@@ -2,7 +2,7 @@
 
 Add new entries at the end. When a decision changes, mark it **Superseded** and link its replacement.
 
-Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing. Decisions 20-25 were made while building and reviewing Phase 1.
+Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing. Decisions 20-25 were made while building and reviewing Phase 1. Decisions 27-30 come from the [first retrospective](retrospective.md#2026-12-28-first-real-use-of-001).
 
 | # | Decision | Reason | Status |
 | --- | --- | --- | --- |

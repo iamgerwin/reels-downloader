@@ -1,0 +1,94 @@
+# Retrospective
+
+What real use taught us, newest first. Add an entry after each release or notable run.
+
+Each entry records what was true at the time and is not rewritten later. Rules that come out of it belong in [decisions.md](decisions.md) and [architecture.md](architecture.md), and scheduled work in the [plan](implementation-plan.md). Only the [open items](#open-items) and [edge cases](#edge-cases-and-assumptions) below are kept up to date.
+
+## Open items
+
+| Item | Why | Status |
+| --- | --- | --- |
+| Retry connection errors while reading a Facebook page | Only the download itself is retried, so a short break at the start still fails the video | Phase 2 |
+| Run both sites side by side | Most of the waiting is for the network | Phase 2 |
+| Scheduled check against live videos | One day of testing says nothing about next month | Phase 3 |
+| `--log-file` option with timestamps | Logs for this review had to be captured by hand | Proposed |
+| Remember when the requested quality does not exist | Would let a 540p file saved for a 480p request be skipped offline too | Proposed |
+| Test a full disk | The app should fail cleanly, but this has never been tried | Proposed |
+
+*Proposed* items need the owner's decision before they enter the plan.
+
+## Edge cases and assumptions
+
+| Case | What the app does or assumes | Basis |
+| --- | --- | --- |
+| Requested quality is saved, site is unreachable | Skips it | Tested |
+| Different size is saved, site is unreachable | Fails, because the available sizes are unknown | Known limit |
+| Share link, site is unreachable | Fails, because the video ID is unknown | Known limit |
+| A file has the right name but was damaged or replaced later | Trusts the name. `--overwrite` downloads it again | Assumption |
+| Connection breaks during a download | Continues where it stopped, up to 3 times | Tested |
+| The site does not support continuing | `yt-dlp` starts the file again | From its code, not tested |
+| A signed media link expires during a long download | Reports a 403. Running the command again gets a new link | Assumption |
+| A piece of a segmented video is missing | Fails and saves nothing | Tested |
+| The certificate is not trusted | Fails at once with its own message, and never retries | Tested |
+| A Short has one audio language, not marked as original | Accepts it, since there is no other to confuse it with | Seen in real use |
+| YouTube returns incomplete page data | `yt-dlp` reads it again. The warning shows only with `-v` | Seen in real use |
+| Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | From the code, not tested |
+
+## 2026-12-28: first real use of 0.0.1
+
+Two Reels and one Short that were not part of earlier testing, downloaded in one command. The fixes below are in [0.0.2](../CHANGELOG.md).
+
+| Run | Result | Time |
+| --- | --- | --- |
+| 720p (default) | 3 of 3 saved | 43.7 s |
+| 480p | 3 of 3 saved, both Reels as 540p AV1 | 15.5 s |
+| 1080p | 3 of 3 saved, both Reels as AV1 | 17.2 s |
+| 720p again | 3 of 3 skipped | 11.2 s |
+| 720p again, site unreachable | **3 of 3 failed, with all files on disk** | 1.1 s |
+
+All nine saved files decoded from start to finish without errors.
+
+### What went well
+
+- Every download worked the first time, with no 403.
+- Quality selection matched the [documented results](architecture.md#quality-selection) on videos it had never seen.
+- YouTube returned incomplete page data once, and `yt-dlp` recovered by itself.
+- The logs contained no signed links.
+
+### What went wrong
+
+The downloads worked. These problems appeared when repeating them and when looking for the causes.
+
+| Problem | Cause | Why it was missed |
+| --- | --- | --- |
+| Saved videos were reported as failed when the site was unreachable | The check for an existing file ran only after reading the formats | "Running it again skips finished files" was only checked online |
+| Connection errors showed raw Python text | Only messages from the sites had been cleaned up | The failure cases in [research](research.md#failure-cases) did not include a lost connection |
+| One short break would fail a whole download | `yt-dlp` retries 10 times as a command, but not at all as a library | The default was assumed, not checked |
+| A segmented video could be saved with a gap | `yt-dlp` leaves out missing pieces by default | The duration check looked sufficient, but the gap keeps its timing |
+
+The last two did not happen in real use. They were found by reading `yt-dlp`'s code and confirmed with a local server. In that test, a video missing 20 of its 200 frames was reported as saved.
+
+The guide also mentioned AV1 only for Facebook's 1080p, not for the 540p that a 480p request returns.
+
+### What to keep
+
+- **Verify before naming.** No partial or wrong file appeared in any run, including the failed ones.
+- **One `yt-dlp` pass**, IPv4 for YouTube, and no login.
+- **Redacted logs**, so they can be shared safely.
+- **Checking the result, not the exit code.** Decoding every file and repeating the run is what turned a clean result into useful findings.
+
+### What to improve
+
+- **Test each promise under failure too.** If the docs say a run is safe to repeat, repeat it without a connection.
+- **Check library defaults.** All of `yt-dlp`'s command-line defaults were compared with what the app sets. Apart from the two fixed here, the only relevant difference is `fragment_retries`. It stays off, because it would repeat refused requests, and broken connections are already covered.
+- **Use the real downloader in tests where its behaviour matters.** The stand-in could not show either `yt-dlp` problem. A test with the real one also caught a mistake in the retry fix before it was committed.
+
+### Optimizations
+
+| Change | Before | After |
+| --- | --- | --- |
+| Repeat a finished command with three links | 11.2 s | 1.1 s |
+
+Skipping also saves the YouTube requests that could lead to a block.
+
+Download speed is not worth tuning. One 58.6 MB Reel took 21 s and the next, at 71.4 MB, took 6 s, so the network decides. The three runs above differ for the same reason and should not be compared by quality.
