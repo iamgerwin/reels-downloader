@@ -119,6 +119,10 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 `yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is. An unexpected error fails only that video, and the rest continue.
 
+Connection problems are the exception. `yt-dlp` keeps the original error, so they are recognised by type and not by text. Only a download that keeps breaking has to be recognised by its text, because no cause is kept there.
+
+The technical cause of any failure is shown with `--verbose`, with links redacted.
+
 | Observed message | Category | What the app should say |
 | --- | --- | --- |
 | `age-restricted and requires authentication`, `Sign in to confirm your age` | Login needed | How to use `--cookies-from-browser` |
@@ -126,6 +130,8 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 | `This video is unavailable` | Removed or wrong link | Check that it opens in a browser |
 | Facebook `No video found` | Unclear | Removed, private or login needed; Facebook does not say which |
 | `HTTP Error 403` | Blocked | Retries were used; try again later, then update |
+| Any connection error (by type) | Connection | Check the internet connection and proxy settings |
+| Untrusted certificate (by type) | Connection | Check the computer's clock and anything that inspects connections |
 | `No video formats found` | Nothing to download | No downloadable video was found |
 | `No suitable extractor` | Unsupported link | Which link forms are accepted |
 

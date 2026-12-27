@@ -12,10 +12,19 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from yt_dlp import YoutubeDL
+from yt_dlp.networking.exceptions import CertificateVerifyError, TransportError
 from yt_dlp.utils import YoutubeDLError
 
 from . import formats, media
-from .models import Platform, ReelsError, Result, Selection, Status, VideoLink
+from .models import (
+    Platform,
+    ReelsError,
+    Result,
+    Selection,
+    Status,
+    VideoLink,
+    connection_problem,
+)
 
 Progress = Callable[[int, int | None], None]
 Log = Callable[[str], None]
@@ -27,6 +36,8 @@ os.environ["YTDLP_NO_PLUGINS"] = "1"
 _EXTRACTORS = ["youtube", "facebook", "facebook:reel"]
 # What yt-dlp says when it found nothing to download. The reason is only in its warnings.
 _NOTHING_FOUND = ("Requested format is not available", "No video formats found")
+# What yt-dlp says when a download keeps breaking. This is the only trace of the reason.
+_DOWNLOAD_BROKE = "[download] Got error"
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 
 
@@ -95,9 +106,20 @@ def file_name(link: VideoLink, quality: int) -> str:
     return f"{link.platform}_{link.id}_{quality}p.mp4"
 
 
+def _is_connection_problem(text: str, cause: object) -> bool:
+    if isinstance(cause, TransportError):
+        return True
+    # The site did answer if there is an HTTP status, so its own message says more.
+    return _DOWNLOAD_BROKE in text and "HTTP Error" not in text
+
+
 def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     """Turn a yt-dlp failure into one short message."""
     text = redact(str(error))
+    cause = (getattr(error, "exc_info", None) or (None, None))[1]
+    if _is_connection_problem(text, cause):
+        untrusted = isinstance(cause, CertificateVerifyError)
+        return connection_problem(link.platform, untrusted=untrusted)
     nothing_found = any(phrase in text for phrase in _NOTHING_FOUND)
     causes = [text, *messages] if nothing_found else [text]
     if any("HTTP Error 403" in cause for cause in causes):

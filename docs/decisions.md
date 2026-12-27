@@ -33,6 +33,7 @@ Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that appro
 | 25 | Refuse live streams | They download without end, and an interrupted one looks complete | Accepted |
 | 26 | Start at version 0.0.1, with tags such as `v0.0.1` | Early release; matches the tag style of the owner's other projects | Accepted |
 | 27 | Skip a saved file of the requested quality without contacting the site | Asking first made finished files fail when a site was unreachable, and used up YouTube requests | Accepted |
+| 28 | Recognise connection problems by error type, not text | The text varies by cause and network library, and is unreadable for users | Accepted |
 
 ## Open questions
 

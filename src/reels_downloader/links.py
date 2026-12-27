@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import http.client
 import re
+import ssl
 from collections.abc import Callable
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from . import __version__
-from .models import Platform, ReelsError, ShareLink, VideoLink
+from .models import Platform, ReelsError, ShareLink, VideoLink, connection_problem
 from .proxy import https_proxy
 
 ACCEPTED_FORMS = (
@@ -107,9 +108,13 @@ def resolve_share_link(link: ShareLink, fetch: Fetch = fetch_redirect) -> VideoL
             url = urljoin(url, location)
             parts = urlsplit(url)
             host = (parts.hostname or "").lower()
+        except http.client.InvalidURL:  # a malformed address in the redirect
+            break
         except (OSError, http.client.HTTPException) as error:
-            raise ReelsError(f"Could not open the share link: {error}") from error
-        except ValueError:  # a malformed address in the redirect
+            reason = getattr(error, "reason", error)  # urllib wraps the real error
+            untrusted = isinstance(reason, ssl.SSLCertVerificationError)
+            raise ReelsError(connection_problem(Platform.FACEBOOK, untrusted=untrusted)) from error
+        except ValueError:  # another kind of malformed address
             break
         if parts.scheme != "https" or not (
             _is_host(host, "facebook.com") or _is_host(host, "fb.watch")

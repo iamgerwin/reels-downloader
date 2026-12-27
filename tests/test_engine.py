@@ -5,6 +5,12 @@ import subprocess
 import sys
 
 import pytest
+from yt_dlp.networking.exceptions import (
+    CertificateVerifyError,
+    ProxyError,
+    SSLError,
+    TransportError,
+)
 from yt_dlp.utils import DownloadError
 
 from reels_downloader import engine
@@ -44,6 +50,7 @@ def fake(monkeypatch):
             self.duration = 2.0
             self.info = {}
             self.error = None
+            self.cause = None
             self.warnings = ()
             self.options = None
             self.downloads = 0
@@ -65,7 +72,7 @@ def fake(monkeypatch):
             for message in state.warnings:
                 self.options["logger"].warning(message)
             if state.error:
-                raise DownloadError(state.error)
+                raise DownloadError(state.error, (type(state.cause), state.cause, None))
             found = {"id": url.rsplit("/", 1)[1], "duration": state.duration, **state.info}
             self.options["match_filter"](found, incomplete=False)
             if not list(self.options["format"]({"formats": state.formats})):
@@ -232,6 +239,37 @@ def test_hidden_403_is_explained(fake, tmp_path):
     fake.error = "ERROR: [youtube] x: Requested format is not available"
     with pytest.raises(ReelsError, match="YouTube refused"):
         run(SHORT, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("cause", "shown"),
+    [
+        (TransportError("Failed to resolve"), r"^The connection to Facebook failed\. Check"),
+        (ProxyError("Unable to connect to proxy"), r"^The connection to Facebook failed\. Check"),
+        (SSLError("EOF occurred"), r"^The connection to Facebook failed\. Check"),
+        (CertificateVerifyError("self-signed"), r"^The secure connection to Facebook could not"),
+    ],
+)
+def test_connection_problems_are_explained(fake, tmp_path, cause, shown):
+    fake.cause = cause
+    fake.error = f"ERROR: [facebook] 1: Unable to download webpage: {cause} (caused by {cause!r})"
+    with pytest.raises(ReelsError, match=shown) as caught:
+        run(REEL, tmp_path)
+    assert str(cause) not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("1000 bytes read, 5 more expected", r"^The connection to Facebook failed\. Check"),
+        ("HTTP Error 503: Service Unavailable", r"^Got error: HTTP Error 503: Service Unavail"),
+    ],
+)
+def test_download_that_keeps_breaking_is_explained(fake, tmp_path, raw, shown):
+    """yt-dlp keeps no cause here, only this text."""
+    fake.error = f"ERROR: \r[download] Got error: {raw}. Giving up after 3 retries"
+    with pytest.raises(ReelsError, match=shown):
+        run(REEL, tmp_path)
 
 
 @pytest.mark.parametrize(

@@ -61,10 +61,12 @@ If `HTTPS_PROXY` is set, every request goes through it. HTTP proxies are support
 
 ## Troubleshooting
 
-Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs. Signed media links are hidden in them.
+Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
 
 | Message | What to do |
 | --- | --- |
+| `The connection to YouTube failed` (or Facebook) | Check your internet connection and any proxy settings, then run the same command again. Files that are already saved are skipped. |
+| `The secure connection to YouTube could not be verified` (or Facebook) | Check the date and time on your computer. Some proxies and security software also cause this by inspecting connections. |
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, update the app. |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |

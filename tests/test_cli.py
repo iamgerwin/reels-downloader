@@ -9,6 +9,7 @@ from reels_downloader.models import ReelsError, Result, Selection, Status
 SHORT = "https://www.youtube.com/shorts/5DKndqOJ0c4"
 REEL = "https://www.facebook.com/reel/1006644072202382"
 SHARE = "https://www.facebook.com/share/v/AbC123xyz/"
+REEL_LINK = links.parse_link(REEL)
 
 
 def selection(width=720, height=1280, codec="H.264", has_audio=True, language=None):
@@ -58,6 +59,22 @@ def test_one_failure_does_not_stop_the_rest(calls, tmp_path, monkeypatch, capsys
     assert "1 saved, 2 failed" in captured.out
     assert "failed: refused" in captured.err
     assert "Unsupported link: https://vimeo.com/1" in captured.err
+
+
+@pytest.mark.parametrize("verbose", [True, False])
+def test_technical_cause_is_shown_only_with_verbose(calls, tmp_path, monkeypatch, capsys, verbose):
+    cause = OSError("Failed to resolve https://x.fbcdn.net/v.mp4?oh=SECRET")
+
+    def unreachable(*_, **__):
+        raise ReelsError("The connection failed.") from cause
+
+    monkeypatch.setattr(engine, "download", unreachable)
+    monkeypatch.setattr(cli, "resolve_link", lambda u: unreachable() if u == SHARE else REEL_LINK)
+    assert cli.main([SHARE, REEL, "-o", str(tmp_path), *(["-v"] if verbose else [])]) == 1
+    error = capsys.readouterr().err
+    assert error.count("failed: The connection failed.") == 2
+    assert error.count("cause: Failed to resolve https://x.fbcdn.net/") == (2 if verbose else 0)
+    assert "SECRET" not in error
 
 
 @pytest.mark.parametrize("arguments", [[], ["-q", "999", SHORT], ["--nope", SHORT]])

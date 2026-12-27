@@ -1,5 +1,7 @@
 import io
-from urllib.error import HTTPError
+from http.client import InvalidURL, RemoteDisconnected
+from ssl import SSLCertVerificationError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -167,9 +169,20 @@ def test_share_link_redirect_loop_ends():
     assert len(seen) == 5
 
 
-def test_share_link_network_error_is_readable():
+@pytest.mark.parametrize(
+    ("error", "shown"),
+    [
+        (TimeoutError("timed out"), "The connection to Facebook failed"),
+        (URLError(OSError(-3, "Name resolution")), "The connection to Facebook failed"),
+        (RemoteDisconnected("closed"), "The connection to Facebook failed"),
+        (URLError(SSLCertVerificationError("self-signed")), "The secure connection to Facebook"),
+        (InvalidURL("contains a space"), "does not lead to"),
+    ],
+)
+def test_share_link_network_error_is_readable(error, shown):
     def fetch(url):
-        raise TimeoutError("timed out")
+        raise error
 
-    with pytest.raises(ReelsError, match="Could not open the share link"):
+    with pytest.raises(ReelsError, match=shown) as caught:
         links.resolve_link(SHARE, fetch)
+    assert "urlopen" not in str(caught.value)
