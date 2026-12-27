@@ -1,0 +1,273 @@
+"""Engine tests with a stand-in for yt-dlp and tiny real media files."""
+
+import shutil
+import subprocess
+import sys
+
+import pytest
+from yt_dlp.utils import DownloadError
+
+from reels_downloader import engine
+from reels_downloader.models import Platform, ReelsError, Status, VideoLink
+
+SHORT = VideoLink(Platform.YOUTUBE, "5DKndqOJ0c4")
+REEL = VideoLink(Platform.FACEBOOK, "1006644072202382")
+VIDEO = {
+    "format_id": "136",
+    "vcodec": "avc1",
+    "acodec": "none",
+    "width": 72,
+    "height": 128,
+    "protocol": "https",
+}
+AUDIO = {"format_id": "140", "vcodec": "none", "acodec": "mp4a.40.2", "protocol": "https"}
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
+
+
+def make_media(path, size="72x128", seconds=2, audio=True):
+    command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
+    command += [f"testsrc=size={size}:rate=10:duration={seconds}"]
+    if audio:
+        command += ["-f", "lavfi", "-i", f"sine=duration={seconds}"]
+    subprocess.run([*command, "-shortest", str(path)], check=True)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    """Replace yt-dlp. Tests adjust what the pretend site returns."""
+
+    class Fake:
+        def __init__(self):
+            self.formats = [VIDEO, AUDIO]
+            self.media = {}
+            self.duration = 2.0
+            self.info = {}
+            self.error = None
+            self.warnings = ()
+            self.options = None
+            self.downloads = 0
+
+    state = Fake()
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            self.options = state.options = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def extract_info(self, url, download):
+            state.url = url
+            for message in state.warnings:
+                self.options["logger"].warning(message)
+            if state.error:
+                raise DownloadError(state.error)
+            found = {"id": url.rsplit("/", 1)[1], "duration": state.duration, **state.info}
+            self.options["match_filter"](found, incomplete=False)
+            if not list(self.options["format"]({"formats": state.formats})):
+                raise DownloadError("ERROR: [youtube] x: Requested format is not available")
+            if download:
+                state.downloads += 1
+                template = self.options["outtmpl"]["default"]
+                make_media(template % {"ext": "mp4"}, **state.media)
+            return found
+
+    monkeypatch.setattr(engine, "YoutubeDL", FakeYoutubeDL)
+    monkeypatch.setattr(engine, "has_ipv4", lambda: True)
+    return state
+
+
+def run(link, folder, quality=720, **extra):
+    return engine.download(link, quality, folder, runtimes=["node"], **extra)
+
+
+@needs_ffmpeg
+def test_saves_under_the_real_quality_and_leaves_nothing_else(fake, tmp_path):
+    result = run(SHORT, tmp_path / "new" / "folder")
+    assert result.status is Status.SAVED
+    assert result.path.name == "youtube_5DKndqOJ0c4_72p.mp4"
+    assert list(result.path.parent.iterdir()) == [result.path]
+    assert result.size == result.path.stat().st_size
+
+
+@needs_ffmpeg
+def test_skips_then_overwrites(fake, tmp_path):
+    run(SHORT, tmp_path)
+    assert run(SHORT, tmp_path).status is Status.SKIPPED
+    assert fake.downloads == 1
+    assert run(SHORT, tmp_path, overwrite=True).status is Status.SAVED
+    assert fake.downloads == 2
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    ("media", "duration", "message"),
+    [
+        ({"size": "36x64"}, 2.0, "36x64, expected 72x128"),
+        ({"audio": False}, 2.0, "has no audio"),
+        ({}, 30.0, "expected 30.0 s"),
+    ],
+)
+def test_wrong_result_is_never_saved(fake, tmp_path, media, duration, message):
+    fake.media, fake.duration = media, duration
+    with pytest.raises(ReelsError, match=message):
+        run(SHORT, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@needs_ffmpeg
+def test_failed_overwrite_keeps_the_old_file(fake, tmp_path):
+    before = run(SHORT, tmp_path).path.read_bytes()
+    fake.media = {"size": "36x64"}
+    with pytest.raises(ReelsError):
+        run(SHORT, tmp_path, overwrite=True)
+    assert (tmp_path / "youtube_5DKndqOJ0c4_72p.mp4").read_bytes() == before
+
+
+@needs_ffmpeg
+def test_silent_video_is_saved(fake, tmp_path):
+    fake.formats, fake.media = [VIDEO], {"audio": False}
+    result = run(REEL, tmp_path)
+    assert result.status is Status.SAVED
+    assert not result.selection.has_audio
+
+
+def test_dry_run_writes_nothing(fake, tmp_path):
+    result = run(SHORT, tmp_path / "later", dry_run=True)
+    assert result.status is Status.PLANNED
+    assert not (tmp_path / "later").exists()
+
+
+def test_ytdlp_is_restricted(fake, tmp_path):
+    run(SHORT, tmp_path, dry_run=True)
+    assert fake.options["allowed_extractors"] == ["youtube", "facebook", "facebook:reel"]
+    assert fake.options["js_runtimes"] == {"node": {}}
+    assert fake.url == SHORT.url
+
+
+def test_only_youtube_is_forced_to_ipv4(fake, tmp_path, monkeypatch):
+    run(SHORT, tmp_path, dry_run=True)
+    assert fake.options["source_address"] == "0.0.0.0"
+    run(REEL, tmp_path, dry_run=True)
+    assert "source_address" not in fake.options
+    monkeypatch.setattr(engine, "has_ipv4", lambda: False)
+    run(SHORT, tmp_path, dry_run=True)
+    assert "source_address" not in fake.options
+
+
+def test_limited_youtube_response_is_refused(fake, tmp_path):
+    fake.formats = [
+        {
+            **VIDEO,
+            "format_id": "18",
+            "acodec": "mp4a",
+            "width": 360,
+            "height": 640,
+            "language": "ar",
+        }
+    ]
+    with pytest.raises(ReelsError, match="limited 360p version"):
+        run(SHORT, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("info", "message"),
+    [
+        ({"is_live": True}, "live stream"),
+        ({"live_status": "is_upcoming"}, "live stream"),
+        ({"id": "999"}, "different video"),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_only_the_requested_finished_video_is_accepted(fake, tmp_path, info, message, dry_run):
+    fake.info = info
+    with pytest.raises(ReelsError, match=message):
+        run(REEL, tmp_path, dry_run=dry_run)
+    assert fake.downloads == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_unrelated_403_warning_does_not_hide_the_real_reason(fake, tmp_path):
+    fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
+    fake.error = "ERROR: [youtube] x: Private video"
+    with pytest.raises(ReelsError, match=r"^Private video$"):
+        run(SHORT, tmp_path)
+
+
+def test_nothing_found_does_not_mention_ytdlp_options(fake, tmp_path):
+    fake.formats = []
+    with pytest.raises(ReelsError, match=r"^No downloadable video was found\.$"):
+        run(REEL, tmp_path)
+
+
+def test_hidden_403_is_explained(fake, tmp_path):
+    fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
+    fake.error = "ERROR: [youtube] x: Requested format is not available"
+    with pytest.raises(ReelsError, match="YouTube refused"):
+        run(SHORT, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("ERROR: [youtube] AAAAAAAAAAA: This video is unavailable", "This video is unavailable"),
+        (
+            "ERROR: [facebook] 1388064706077874: This video is age-restricted and requires "
+            "authentication. Use --cookies-from-browser or --cookies for the authentication. See x",
+            "This video is age-restricted and requires authentication.",
+        ),
+        (
+            "ERROR: [facebook] 999: No video found. Check if this post is accessible in your "
+            "browser without being logged-in. If it is not, then use --cookies-from-browser or "
+            "--cookies for the authentication. Otherwise, if the post is accessible, report",
+            "No video found. Check if this post is accessible in your browser without being "
+            "logged-in.",
+        ),
+    ],
+)
+def test_messages_are_cleaned(fake, tmp_path, raw, shown):
+    fake.error = raw
+    with pytest.raises(ReelsError) as caught:
+        run(REEL, tmp_path)
+    assert str(caught.value) == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        (
+            "https://manifest.googlevideo.com/api/ip/203.0.113.9/sig/SECRET/index.m3u8",
+            "https://manifest.googlevideo.com/[hidden]",
+        ),
+        ("https://manifest.youtube.com/sig/SECRET", "https://manifest.youtube.com/[hidden]"),
+        ("https://www.facebook.com/watch/?v=1", "https://www.facebook.com/watch/?[hidden]"),
+        ("see https://github.com/yt-dlp/yt-dlp now", "see https://github.com/yt-dlp/yt-dlp now"),
+        ("https://[broken/sig/SECRET", "[hidden link]"),
+    ],
+)
+def test_redact(text, shown):
+    assert engine.redact(text) == shown
+
+
+def test_plugins_are_never_loaded(tmp_path):
+    """yt-dlp would otherwise run Python files found next to the user."""
+    package = tmp_path / "yt_dlp_plugins" / "extractor"
+    package.mkdir(parents=True)
+    (package / "planted.py").write_text("open('ran', 'w').close()")
+    code = "from reels_downloader.engine import YoutubeDL; YoutubeDL({'quiet': True})"
+    subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True)
+    assert not (tmp_path / "ran").exists()
+
+
+def test_signed_links_never_reach_the_log(fake, tmp_path):
+    lines = []
+    fake.warnings = ["retrying https://x.fbcdn.net/v.mp4?oh=SECRET&oe=1 now"]
+    fake.error = "ERROR: failed https://x.googlevideo.com/videoplayback?sig=SECRET"
+    with pytest.raises(ReelsError) as caught:
+        run(REEL, tmp_path, log=lines.append)
+    assert lines == ["warning: retrying https://x.fbcdn.net/[hidden] now"]
+    assert "SECRET" not in str(caught.value)

@@ -2,7 +2,7 @@
 
 Add new entries at the end. When a decision changes, mark it **Superseded** and link its replacement.
 
-Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing.
+Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing. Decisions 20-25 were made while building and reviewing Phase 1.
 
 | # | Decision | Reason | Status |
 | --- | --- | --- | --- |
@@ -25,7 +25,13 @@ Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that appro
 | 17 | Save silent videos without treating them as errors | At least one public Reel has no audio | Accepted |
 | 18 | Keep AV1 or VP9 for Facebook 1080p | No tested Reel offered 1080p in H.264; converting is slower and loses quality | Accepted |
 | 19 | Command `reels-dl`, default folder `./downloads` | Short, and unused on PyPI on 2026-12-28 | Accepted |
+| 20 | Never save YouTube's 360p-only response when more was requested | Its audio is often a dub, and the response does not say so | Accepted |
+| 21 | Avoid YouTube's volume-compressed (`drc`) audio | Its bitrate can be slightly higher, so a bitrate rule alone would pick it | Accepted |
+| 22 | Never load `yt-dlp` plugins | They run code from outside the app; revisit if PO tokens are needed (Phase 4) | Accepted |
+| 23 | Run CI as one job on one machine | Enough for offline tests on the oldest and newest Python, and avoids duplicate setup | Accepted |
+| 24 | Never connect directly when a proxy is configured | A direct request would reveal the address the proxy hides | Accepted |
+| 25 | Refuse live streams | They download without end, and an interrupted one looks complete | Accepted |
 
 ## Open questions
 
-None block Phase 1. Items still to be tested are listed in [research.md](research.md#not-yet-tested).
+None at the moment. Items still to be tested are listed in [research.md](research.md#not-yet-tested).

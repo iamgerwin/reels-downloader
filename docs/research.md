@@ -72,9 +72,10 @@ Reading details for six Shorts took 48.6 s one at a time and 33.2 s with three w
 | --- | --- | --- |
 | Downloads with browser cookies | Needs the owner's signed-in account | Phase 2, with consent |
 | A working `fb.watch` link | Both links found led to a login page | Phase 2, if one is available |
-| Ubuntu's own ffmpeg 8.0.1 package | Not installed yet; a newer build was used | Start of Phase 1 |
 | macOS and Windows | No machine available | Phase 3, through CI |
 | Reliability over days or weeks | Needs time | Phase 3, scheduled check |
+
+Ubuntu's ffmpeg 8.0.1 package was tested at the start of Phase 1 and works.
 
 # Round 1: choosing an approach
 

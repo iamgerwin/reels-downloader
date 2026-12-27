@@ -6,10 +6,10 @@
 | --- | --- | --- |
 | Python 3.11+ | Minimum for current `yt-dlp` | Ready: 3.14.4 |
 | `uv` | Installs and updates the app | Ready: 0.13.15 |
-| `ffmpeg` and `ffprobe` | Merge separate video and audio, check the result | **Missing** |
+| `ffmpeg` and `ffprobe` | Merge separate video and audio, check the result | Ready: 8.0.1 |
 | Node.js 22+ or Deno 2.3+ | Solves YouTube's JavaScript challenges | Ready: Node 26.15.1 |
 
-The one missing item on Ubuntu:
+To install ffmpeg on Ubuntu:
 
 ```bash
 sudo apt install ffmpeg
@@ -35,7 +35,7 @@ Notes:
 | Facebook says "No video found" | Perhaps; the video may also be private or removed |
 | YouTube asks to "confirm you're not a bot" | Possibly; wait and retry first |
 
-### If a login is needed
+### If a login is needed (Phase 2)
 
 The app will never ask for or store a password. It reuses a session from a browser where you are already signed in:
 

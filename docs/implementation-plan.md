@@ -1,13 +1,13 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). No code has been written yet. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is complete. Each phase ends in a usable, tested state.
 
-## Before Phase 1
+## Before Phase 1 (done)
 
-- [ ] Install ffmpeg: `sudo apt install ffmpeg`
-- [ ] Confirm that this version merges the sample videos correctly
+- [x] Install ffmpeg: `sudo apt install ffmpeg`
+- [x] Confirm that this version merges the sample videos correctly
 
-## Phase 1: Working downloader
+## Phase 1: Working downloader (done 2026-12-28)
 
 - Project setup, command-line options and prerequisite checks
 - Link validation, Facebook share links and deduplication
@@ -17,13 +17,15 @@ The [decisions](decisions.md) are approved and the design has been [tested twice
 
 **Done when**
 
-- [ ] Both sample links download in one command at 480, 720 and 1080
-- [ ] Output sizes match the table in [architecture.md](architecture.md#quality-selection)
-- [ ] The sample Short is saved with `en-US` audio
-- [ ] A Reel link and its share link in one command produce one file
-- [ ] A silent Reel is saved with a note, not an error
-- [ ] Running without ffmpeg stops with install instructions
-- [ ] Running the same command again skips finished files
+- [x] Both sample links download in one command at 480, 720 and 1080
+- [x] Output sizes match the table in [architecture.md](architecture.md#quality-selection)
+- [x] The sample Short is saved with `en-US` audio
+- [x] A Reel link and its share link in one command produce one file
+- [x] A silent Reel is saved with a note, not an error
+- [x] Running without ffmpeg stops with install instructions
+- [x] Running the same command again skips finished files
+
+Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed links, offline tests pass on Python 3.11, 3.13 and 3.14, and a built package installs and runs on its own. A security review followed; its rules are in [architecture.md](architecture.md#security).
 
 ## Phase 2: Reliability
 
@@ -36,14 +38,12 @@ The [decisions](decisions.md) are approved and the design has been [tested twice
 - [ ] Simulated 403 errors trigger each retry step in order, then stop the YouTube batch
 - [ ] With the `web_embedded` client, the sample Short still selects `en-US`
 - [ ] Each message in the [error table](architecture.md#errors) maps to its category
-- [ ] A 360p dubbed-only response is never saved as a success
-- [ ] One failed link does not stop the others, and the exit code is `1`
 - [ ] An `fb.watch` link that leads to a login page gives a clear message
-- [ ] Logs contain no cookies or signed links
+- [ ] Logs contain no cookies
 
 ## Phase 3: Release
 
-- CI for linting and offline tests on supported Python versions
+- CI on macOS and Windows, if those are to be supported (Linux CI was added in Phase 1)
 - Scheduled check against live videos, separate from pull requests
 - User guide and troubleshooting
 - First tagged release
@@ -56,7 +56,7 @@ The [decisions](decisions.md) are approved and the design has been [tested twice
 ## Phase 4: Optional, based on need
 
 - `--h264` conversion for AV1 and VP9 files
-- PO token provider support, if YouTube starts requiring it
+- PO token provider support, if YouTube starts requiring it. This needs an exception to the no-plugins rule
 - Other sites, such as Instagram Reels
 
 ## Test approach
