@@ -1,0 +1,22 @@
+# Session cookies grant account access: never commit them
+cookies*.txt
+*.cookies
+
+# Downloaded media
+downloads/
+*.mp4
+*.m4a
+*.webm
+*.part
+*.ytdl
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+.env
