@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is complete. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1. Each phase ends in a usable, tested state.
 
 ## Before Phase 1 (done)
 
@@ -41,16 +41,16 @@ Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed lin
 - [ ] An `fb.watch` link that leads to a login page gives a clear message
 - [ ] Logs contain no cookies
 
-## Phase 3: Release
+## Phase 3: Wider support
+
+The user guide and first tagged release were planned here and were completed with 0.0.1.
 
 - CI on macOS and Windows, if those are to be supported (Linux CI was added in Phase 1)
 - Scheduled check against live videos, separate from pull requests
-- User guide and troubleshooting
-- First tagged release
 
 **Done when**
 
-- [ ] A clean machine can install and run the app from the README
+- [ ] A clean machine, not only a clean folder, can install and run the app from the README
 - [ ] The update command picks up a newer `yt-dlp`
 
 ## Phase 4: Optional, based on need

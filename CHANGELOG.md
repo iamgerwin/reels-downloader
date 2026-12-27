@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to `reels-downloader` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version starts with `0`, options and output may still change between releases.
+
+## [Unreleased]
+
+## [0.0.1] - 2026-12-28
+
+First release: the `reels-dl` command downloads public Facebook Reels and YouTube Shorts as MP4 files, without a login.
+
+### Added
+
+- Download one or more links in a single command. A failed link does not stop the others.
+- Choose 480p, 720p (default) or 1080p with `--quality`. If that size does not exist, the closest suitable one is saved and reported.
+- Accept Reel, Watch, Shorts and `youtu.be` links, plus Facebook share links. The same video is downloaded only once, even if it is listed in different forms.
+- Keep the original audio language when a Short has dubbed tracks, and say so when the original cannot be confirmed.
+- Save Reels that have no audio, with a note.
+- Check the size, audio and duration of every file before it gets its final name. Stopped or failed downloads leave no partial files behind.
+- Skip files that already exist, or replace them with `--overwrite`.
+- Preview with `--dry-run`, check the setup with `--doctor`, and see detailed logs with `--verbose`.
+- Use IPv4 for YouTube, which blocks IPv6 connections more often.
+
+### Security
+
+- Accept only known YouTube and Facebook links, and name files by video ID, never by title.
+- Check TLS certificates on every request, and send every request through the configured HTTP proxy.
+- Never load `yt-dlp` plugins or read its configuration files.
+- Hide signed media links in logs and error messages, and remove control characters from output.
+
+### Known limitations
+
+- A YouTube block (HTTP 403) is reported but not retried automatically.
+- Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
+- Videos are downloaded one at a time.
+- Share links do not work through SOCKS proxies.
+- `fb.watch` links often lead to a login page. The full link works better.
+- Tested on Linux only.
+
+[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/iamgerwin/reels-downloader/releases/tag/v0.0.1
