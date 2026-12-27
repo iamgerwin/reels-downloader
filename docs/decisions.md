@@ -31,6 +31,7 @@ Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that appro
 | 23 | Run CI as one job on one machine | Enough for offline tests on the oldest and newest Python, and avoids duplicate setup | Accepted |
 | 24 | Never connect directly when a proxy is configured | A direct request would reveal the address the proxy hides | Accepted |
 | 25 | Refuse live streams | They download without end, and an interrupted one looks complete | Accepted |
+| 26 | Start at version 0.0.1, with tags such as `v0.0.1` | Early release; matches the tag style of the owner's other projects | Accepted |
 
 ## Open questions
 

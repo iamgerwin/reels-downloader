@@ -1,41 +1,72 @@
 # reels-downloader
 
-A command-line app that downloads Facebook Reels and YouTube Shorts as MP4 files. It takes one or more links and saves at 720p by default, with 480p and 1080p available. Public videos need no login.
+[![CI](https://github.com/iamgerwin/reels-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/iamgerwin/reels-downloader/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/iamgerwin/reels-downloader)](https://github.com/iamgerwin/reels-downloader/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: early version.** Single and multiple downloads work. Automatic retries, browser logins and parallel downloads come next: see the [plan](docs/implementation-plan.md).
+Download Facebook Reels and YouTube Shorts as MP4 files from the command line. Public videos need no login.
+
+```console
+$ reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.com/reel/1006644072202382"
+[1/2] youtube 5DKndqOJ0c4
+  saved: downloads/youtube_5DKndqOJ0c4_720p.mp4
+  720x1280, H.264, audio en-US, 10.6 MB
+[2/2] facebook 1006644072202382
+  saved: downloads/facebook_1006644072202382_720p.mp4
+  720x1280, H.264, 42.4 MB
+
+2 saved
+```
+
+- **Several links at once**, including Facebook share links
+- **480p, 720p or 1080p**, with 720p as the default
+- **Original audio**, not an automatic dub
+- **Checked files:** size, audio and duration are verified before a file is saved
+
+> This is an early release. See the [known limitations](CHANGELOG.md#known-limitations) and the [plan](docs/implementation-plan.md) for what comes next.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/), ffmpeg, and either Node.js 22+ or Deno 2.3+.
+You need:
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app and a suitable Python
+- ffmpeg
+- [Node.js](https://nodejs.org) 22+ or [Deno](https://deno.com) 2.3+, which YouTube downloads rely on
+
+On Ubuntu or Debian:
 
 ```bash
-sudo apt install ffmpeg        # macOS: brew install ffmpeg
+sudo apt install ffmpeg
 uv tool install git+https://github.com/iamgerwin/reels-downloader
-reels-dl --doctor              # checks that everything is ready
+reels-dl --doctor
 ```
+
+The last command checks that everything is ready. The app has only been tested on Linux. On macOS, `brew install ffmpeg` provides ffmpeg.
+
+To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.1`.
 
 ## Use
 
 ```bash
-# One or more links, saved to ./downloads at 720p
-reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.com/reel/1006644072202382"
-
-# Choose the quality and folder
-reels-dl -q 1080 -o ~/Videos/reels URL [URL ...]
-
-# See what would be saved, without downloading
-reels-dl --dry-run URL
+reels-dl "URL"                              # save to ./downloads at 720p
+reels-dl "URL" "URL" "URL"                  # several links
+reels-dl -q 1080 -o ~/Videos/reels "URL"    # choose the quality and folder
+reels-dl --dry-run "URL"                    # preview without downloading
 ```
 
-Put links in quotes, because some contain characters your shell treats specially. Facebook share links work too.
+Keep links in quotes, because some contain characters your shell treats specially.
 
-Good to know:
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `-q`, `--quality` | `720` | `480`, `720` or `1080` |
+| `-o`, `--output` | `./downloads` | Destination folder |
+| `--overwrite` | off | Replace files that already exist instead of skipping them |
+| `--dry-run` | off | Show what would be saved |
+| `--doctor` | off | Check what the app needs to run |
+| `-v`, `--verbose` | off | Show detailed logs |
+| `--version` | | Show the version |
 
-- If the requested quality does not exist, the closest suitable one is saved and the app tells you.
-- Facebook 1080p usually comes as AV1 or VP9, which some older players cannot open.
-- Live streams are refused until they have ended and YouTube has processed them.
-- An HTTP proxy set in `HTTPS_PROXY` is used for every request. With a SOCKS proxy, use full video links, because share links are not supported.
-- Files that already exist are skipped. Use `--overwrite` to replace them.
+The [user guide](docs/usage.md) covers supported links, how quality is chosen, use in scripts, and troubleshooting.
 
 ## Update
 
@@ -45,21 +76,23 @@ YouTube and Facebook change often. If downloads start failing, update first:
 uv tool upgrade reels-downloader
 ```
 
-If YouTube reports HTTP 403, it is limiting your connection. Wait 20 minutes or more before trying again.
-
 ## Develop
 
 ```bash
+git clone https://github.com/iamgerwin/reels-downloader
+cd reels-downloader
 uv sync
 uv run pytest
 uv run ruff check
 ```
 
-Plans and decisions are in [`docs/`](docs/README.md).
+The tests need no network. Design, decisions and plans are in [`docs/`](docs/README.md), and changes are listed in the [changelog](CHANGELOG.md).
 
 ## Responsible use
 
-Only download videos you own, have permission to save, or are otherwise legally allowed to copy. See [Legal and account risk](docs/prerequisites.md#legal-and-account-risk).
+Only download videos you own, have permission to save, or are otherwise legally allowed to copy. YouTube's and Facebook's terms restrict automated downloads: see [legal and account risk](docs/prerequisites.md#legal-and-account-risk).
+
+This project is not affiliated with YouTube, Google, Facebook or Meta. It relies on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org).
 
 ## License
 
