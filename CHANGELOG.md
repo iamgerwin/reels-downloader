@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-28
+
+Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-of-001) of 0.0.1. The known limitations of 0.0.1 still apply.
+
 ### Changed
 
 - Skip a video straight away, without contacting the site, if the requested quality is already saved. Repeating a finished command now takes about a second and works offline. The skipped file is listed with its size only.
@@ -49,5 +53,6 @@ First release: the `reels-dl` command downloads public Facebook Reels and YouTub
 - `fb.watch` links often lead to a login page. The full link works better.
 - Tested on Linux only.
 
-[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/iamgerwin/reels-downloader/releases/tag/v0.0.1
