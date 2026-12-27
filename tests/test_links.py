@@ -103,6 +103,50 @@ def test_share_link_never_leaves_facebook(location):
     assert seen == [SHARE]
 
 
+@pytest.mark.parametrize("location", ["https://[broken/", "https://www.facebook.com:x/a"])
+def test_share_link_with_malformed_redirect_is_handled(location):
+    fetch, _ = follow({SHARE: location})
+    with pytest.raises(ReelsError, match="does not lead to"):
+        links.resolve_link(SHARE, fetch)
+
+
+@pytest.mark.parametrize(
+    ("status", "location", "expected"),
+    [(302, REEL.url, REEL.url), (200, None, None), (404, REEL.url, None)],
+)
+def test_fetch_redirect_asks_politely_and_only_reads_the_header(
+    monkeypatch, status, location, expected
+):
+    sent = {}
+
+    class Connection:
+        def __init__(self, host, timeout):
+            sent.update(host=host, timeout=timeout)
+
+        def request(self, method, target, headers):
+            sent.update(method=method, target=target, headers=headers)
+
+        def getresponse(self):
+            return type("R", (), {"status": status, "getheader": lambda _, name: location})()
+
+        def close(self):
+            sent["closed"] = True
+
+    monkeypatch.setattr(links.http.client, "HTTPSConnection", Connection)
+    assert links.fetch_redirect(SHARE) == expected
+    assert (sent["host"], sent["method"]) == ("www.facebook.com", "HEAD")
+    assert sent["headers"]["User-Agent"].startswith("reels-dl/")
+    assert sent["timeout"] and sent["closed"]
+
+
+def test_share_link_with_non_ascii_redirect_is_handled():
+    def fetch(url):
+        return links.fetch_redirect(url) if "caf" in url else "/caf\u00e9/x"
+
+    with pytest.raises(ReelsError, match="does not lead to"):
+        links.resolve_link(SHARE, fetch)
+
+
 def test_share_link_redirect_loop_ends():
     fetch, seen = follow({SHARE: SHARE})
     with pytest.raises(ReelsError, match="does not lead to"):

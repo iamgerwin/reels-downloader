@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 
 import pytest
 from yt_dlp.utils import DownloadError
@@ -202,11 +203,38 @@ def test_messages_are_cleaned(fake, tmp_path, raw, shown):
     assert str(caught.value) == shown
 
 
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        (
+            "https://manifest.googlevideo.com/api/ip/203.0.113.9/sig/SECRET/index.m3u8",
+            "https://manifest.googlevideo.com/[hidden]",
+        ),
+        ("https://manifest.youtube.com/sig/SECRET", "https://manifest.youtube.com/[hidden]"),
+        ("https://www.facebook.com/watch/?v=1", "https://www.facebook.com/watch/?[hidden]"),
+        ("see https://github.com/yt-dlp/yt-dlp now", "see https://github.com/yt-dlp/yt-dlp now"),
+        ("https://[broken/sig/SECRET", "[hidden link]"),
+    ],
+)
+def test_redact(text, shown):
+    assert engine.redact(text) == shown
+
+
+def test_plugins_are_never_loaded(tmp_path):
+    """yt-dlp would otherwise run Python files found next to the user."""
+    package = tmp_path / "yt_dlp_plugins" / "extractor"
+    package.mkdir(parents=True)
+    (package / "planted.py").write_text("open('ran', 'w').close()")
+    code = "from reels_downloader.engine import YoutubeDL; YoutubeDL({'quiet': True})"
+    subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True)
+    assert not (tmp_path / "ran").exists()
+
+
 def test_signed_links_never_reach_the_log(fake, tmp_path):
     lines = []
     fake.warnings = ["retrying https://x.fbcdn.net/v.mp4?oh=SECRET&oe=1 now"]
     fake.error = "ERROR: failed https://x.googlevideo.com/videoplayback?sig=SECRET"
     with pytest.raises(ReelsError) as caught:
         run(REEL, tmp_path, log=lines.append)
-    assert lines == ["warning: retrying https://x.fbcdn.net/v.mp4?[hidden] now"]
+    assert lines == ["warning: retrying https://x.fbcdn.net/[hidden] now"]
     assert "SECRET" not in str(caught.value)

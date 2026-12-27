@@ -25,7 +25,7 @@ The [decisions](decisions.md) are approved and the design has been [tested twice
 - [x] Running without ffmpeg stops with install instructions
 - [x] Running the same command again skips finished files
 
-Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed links, offline tests pass on Python 3.11, 3.13 and 3.14, and a built package installs and runs on its own.
+Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed links, offline tests pass on Python 3.11, 3.13 and 3.14, and a built package installs and runs on its own. A security review followed; its rules are in [architecture.md](architecture.md#security).
 
 ## Phase 2: Reliability
 
@@ -43,7 +43,7 @@ Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed lin
 
 ## Phase 3: Release
 
-- CI for linting and offline tests on supported Python versions
+- CI on macOS and Windows, if those are to be supported (Linux CI was added in Phase 1)
 - Scheduled check against live videos, separate from pull requests
 - User guide and troubleshooting
 - First tagged release
@@ -56,7 +56,7 @@ Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed lin
 ## Phase 4: Optional, based on need
 
 - `--h264` conversion for AV1 and VP9 files
-- PO token provider support, if YouTube starts requiring it
+- PO token provider support, if YouTube starts requiring it. This needs an exception to the no-plugins rule
 - Other sites, such as Instagram Reels
 
 ## Test approach

@@ -93,13 +93,15 @@ def resolve_share_link(link: ShareLink, fetch: Fetch = fetch_redirect) -> VideoL
     for _ in range(_MAX_REDIRECTS):
         try:
             location = fetch(url)
+            if not location:
+                break
+            url = urljoin(url, location)
+            parts = urlsplit(url)
+            host = (parts.hostname or "").lower()
         except (OSError, http.client.HTTPException) as error:
             raise ReelsError(f"Could not open the share link: {error}") from error
-        if not location:
+        except ValueError:  # a malformed address in the redirect
             break
-        url = urljoin(url, location)
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
         if parts.scheme != "https" or not (
             _is_host(host, "facebook.com") or _is_host(host, "fb.watch")
         ):

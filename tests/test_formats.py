@@ -116,6 +116,21 @@ def test_original_language_beats_codec_and_bitrate():
     assert select(formats, 720).audio["format_id"] == "original"
 
 
+@pytest.mark.parametrize(
+    ("ranks", "confirmed"), [((-1, -1), False), ((5, -1), False), ((10, -1), True)]
+)
+def test_unmarked_languages_are_flagged(ranks, confirmed):
+    tracks = [
+        track(str(i), language=name, language_preference=rank)
+        for i, (name, rank) in enumerate(zip(("en", "ar"), ranks, strict=True))
+    ]
+    assert select([fmt("v"), *tracks], 720).language_confirmed is confirmed
+
+
+def test_a_single_language_needs_no_marker():
+    assert select([fmt("v"), track("a", language="en")], 720).language_confirmed
+
+
 def test_nothing_to_select():
     assert select([], 720) is None
     assert select([track("a")], 720) is None

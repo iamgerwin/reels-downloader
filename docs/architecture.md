@@ -58,6 +58,8 @@ For each video format, `short_side = min(width, height)`. If Facebook gives no d
 6. If there are no separate tracks but some formats include audio, choose only among those, so sound is not lost.
 7. If the source has no audio at all, save the video without it and say so.
 
+If several languages are offered and none is marked as the original, the video is saved with a note saying so.
+
 **Language must come before codec.** With the `web_embedded` client, YouTube offers one combined file per language. The first version of these rules picked an Arabic dub there; checking language first picks the original.
 
 The 15% allowance lets Facebook's 540p satisfy a 480p request.
@@ -104,7 +106,7 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 ## Errors
 
-`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is.
+`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is. An unexpected error fails only that video, and the rest continue.
 
 | Observed message | Category | What the app should say |
 | --- | --- | --- |
@@ -120,9 +122,14 @@ A YouTube block can also surface as `Requested format is not available`, with th
 ## Security
 
 - Restrict `yt-dlp` with `allowed_extractors` to `youtube`, `facebook` and `facebook:reel`.
-- Ignore the user's global `yt-dlp` configuration so behaviour is predictable.
+- Ignore the user's global `yt-dlp` configuration, and never load `yt-dlp` plugins. Plugins are code that `yt-dlp` would otherwise run from its config folders or the Python path.
+- Check TLS certificates when `ffprobe` opens a remote link. It does not do this by default, so the app passes a certificate list.
+- Make `ffprobe` read every file as MP4. If it guessed the type, a playlist posing as a video could make it open other files or links.
 - Build file names from the platform and validated ID, never the video title.
-- Never log cookies or signed media links, including in verbose mode.
+- Never log cookies or signed media links, including in verbose mode. Only YouTube, Facebook and GitHub page links keep their path, because some media links carry the signature in the path.
+- Replace control characters in all output, so text from a link or website cannot alter the terminal.
+
+Accepted risk: while `ffprobe` checks a Facebook file, its temporary link is visible in the process list to other users of the same computer.
 
 ## Code layout
 

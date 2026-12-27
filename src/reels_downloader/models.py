@@ -73,6 +73,8 @@ class Selection:
     codec: str
     has_audio: bool
     language: str | None
+    # False when several languages are offered and none is marked as the original.
+    language_confirmed: bool = True
 
     @property
     def quality(self) -> int:

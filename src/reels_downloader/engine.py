@@ -9,6 +9,7 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import YoutubeDLError
@@ -19,12 +20,20 @@ from .models import Platform, ReelsError, Result, Selection, Status, VideoLink
 Progress = Callable[[int, int | None], None]
 Log = Callable[[str], None]
 
+# yt-dlp otherwise runs any plugin it finds in its config folders or on the Python path.
+# It reads this setting whenever a downloader is created.
+os.environ["YTDLP_NO_PLUGINS"] = "1"
+
 _EXTRACTORS = ["youtube", "facebook", "facebook:reel"]
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 
 
 class _AlreadySaved(Exception):
     """Stops yt-dlp once the selected quality turns out to be on disk."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(path)
+        self.path = path
 
 
 class _Logger:
@@ -49,9 +58,25 @@ class _Logger:
         self.messages.append(message)
 
 
+# Page links are useful in logs. Any other link may carry a signature or IP address in its path.
+_PAGE_HOSTS = ("youtube.com", "youtu.be", "facebook.com", "fb.watch", "github.com")
+
+
+def _redact_link(match: re.Match[str]) -> str:
+    try:
+        parts = urlsplit(match.group())
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return "[hidden link]"
+    is_page = any(host == page or host.endswith(f".{page}") for page in _PAGE_HOSTS)
+    if not is_page or host.startswith("manifest."):
+        return f"{parts.scheme}://{host}/[hidden]"
+    return f"{parts.scheme}://{host}{parts.path}" + ("?[hidden]" if parts.query else "")
+
+
 def redact(text: str) -> str:
-    """Drop the query from every link, since signed media links work like passwords."""
-    return re.sub(r"(https?://[^\s?\"']+)\?[^\s\"']+", r"\1?[hidden]", text)
+    """Hide the private parts of every link, since signed media links work like passwords."""
+    return re.sub(r"https?://[^\s\"'<>]+", _redact_link, text)
 
 
 def has_ipv4() -> bool:
@@ -131,8 +156,9 @@ def download(
             raise ReelsError(
                 "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
             )
-        if not overwrite and (folder / file_name(link, chosen)).exists():
-            raise _AlreadySaved
+        target = folder / file_name(link, chosen)
+        if not overwrite and target.exists():
+            raise _AlreadySaved(target)
         yield chosen.as_format()
 
     def report(status: dict[str, Any]) -> None:
@@ -152,8 +178,9 @@ def download(
         "postprocessors": [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}],
     }
     if link.platform is Platform.YOUTUBE and has_ipv4():
-        # YouTube blocks IPv6 addresses far more readily (decision 14).
-        options["source_address"] = "0.0.0.0"
+        # YouTube blocks IPv6 addresses far more readily (decision 14). This only picks the
+        # outgoing address family; nothing listens for connections.
+        options["source_address"] = "0.0.0.0"  # nosec B104
 
     try:
         if dry_run:
@@ -176,12 +203,10 @@ def download(
                 raise ReelsError("No downloadable video was found.")
             media.verify(finished, chosen, info.get("duration"))
             target = folder / file_name(link, chosen)
-            os.replace(finished, target)
+            finished.replace(target)
         return Result(Status.SAVED, str(link), target, chosen, target.stat().st_size)
-    except _AlreadySaved:
-        assert chosen is not None
-        target = folder / file_name(link, chosen)
-        return Result(Status.SKIPPED, str(link), target, chosen, target.stat().st_size)
+    except _AlreadySaved as found:
+        return Result(Status.SKIPPED, str(link), found.path, chosen, found.path.stat().st_size)
     except YoutubeDLError as error:
         raise ReelsError(_explain(link, error, logger.messages)) from error
     except OSError as error:

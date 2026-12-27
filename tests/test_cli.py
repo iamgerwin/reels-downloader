@@ -94,6 +94,35 @@ def test_node_version_limit(monkeypatch, version, accepted):
     assert ("node" in media.js_runtimes()) is accepted
 
 
+def test_unexpected_error_does_not_stop_the_rest(calls, tmp_path, monkeypatch, capsys):
+    good = engine.download
+
+    def broken(link, *args, **extra):
+        if link.platform == "youtube":
+            raise KeyError("https://x.fbcdn.net/v.mp4?oh=SECRET")
+        return good(link, *args, **extra)
+
+    monkeypatch.setattr(engine, "download", broken)
+    assert cli.main([SHORT, REEL, "-v", "-o", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert "1 saved, 1 failed" in captured.out
+    assert "Unexpected problem (KeyError)" in captured.err
+    assert "SECRET" not in captured.err
+
+
+def test_control_characters_never_reach_the_terminal(calls, tmp_path, capsys):
+    assert cli.main(["https://evil.example/\x1b]0;title\x07\x1b[2J", "-o", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert "\x1b" not in captured.out + captured.err
+    assert "\x07" not in captured.out + captured.err
+
+
+def test_unconfirmed_language_is_mentioned():
+    chosen = Selection({"format_id": "x"}, None, 720, 1280, "H.264", True, "ar", False)
+    text = cli._describe(Result(Status.SAVED, "x", selection=chosen), 720)
+    assert "could not confirm" in text
+
+
 def test_notes_explain_surprises():
     text = cli._describe(
         Result(Status.SAVED, "x", size=5, selection=selection(540, 960, "AV1", has_audio=False)),

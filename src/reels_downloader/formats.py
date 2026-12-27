@@ -8,6 +8,9 @@ from typing import Any
 
 from .models import MediaInfo, Selection
 
+# The value yt-dlp gives to audio that YouTube marks as original.
+_ORIGINAL = 10
+
 # Lets Facebook's 540p satisfy a 480p request.
 TOLERANCE = 1.15
 
@@ -37,7 +40,7 @@ def _is_audio_only(fmt: Format) -> bool:
 
 
 def _language_rank(fmt: Format | None) -> int:
-    """Higher is closer to the original language. yt-dlp gives the original 10 and dubs -1."""
+    """Higher is closer to the original. yt-dlp uses 10 for original, 5 for default, -1 for dubs."""
     if fmt is None:
         return -100
     rank = fmt.get("language_preference")
@@ -125,6 +128,8 @@ def select(
 
     chosen = candidates[max(range(len(candidates)), key=rank)]
     track = None if chosen.has_audio else audio
+    source = track or chosen.format
+    languages = {fmt["language"] for fmt in formats if fmt.get("language")}
     return Selection(
         video=chosen.format,
         audio=track,
@@ -132,5 +137,6 @@ def select(
         height=chosen.height,
         codec=codec_name(chosen.codec),
         has_audio=chosen.has_audio or track is not None,
-        language=(track or chosen.format).get("language"),
+        language=source.get("language"),
+        language_confirmed=len(languages) < 2 or _language_rank(source) >= _ORIGINAL,
     )

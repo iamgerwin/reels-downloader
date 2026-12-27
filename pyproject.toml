@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
     # No upper limit on purpose: site changes need quick updates (decision 11).
     "yt-dlp[default,curl-cffi]>=2026.12.12",
+    "certifi>=2026.10.19",
 ]
 
 [project.scripts]

@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import certifi
+
 from .models import MediaInfo, PrerequisiteError, ReelsError, Selection
 
 # yt-dlp's name for each supported runtime, with the oldest version it accepts.
@@ -22,7 +24,7 @@ def _install_hint(linux: str, mac: str, windows: str) -> str:
 
 
 def tool_version(command: str, flag: str = "-version") -> str | None:
-    """The first dotted version number a tool prints, or None if it cannot run."""
+    """The version a tool prints, or None if it cannot run."""
     path = shutil.which(command)
     if not path:
         return None
@@ -30,8 +32,9 @@ def tool_version(command: str, flag: str = "-version") -> str | None:
         output = subprocess.run([path, flag], capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
-    match = re.search(r"\d+(?:\.\d+)+", output)
-    return match.group() if match else "unknown"
+    # ffmpeg development builds have names like N-130957 instead of a dotted number.
+    match = re.search(r"\bversion (\S+)", output) or re.search(r"(\d+(?:\.\d+)+)", output)
+    return match.group(1) if match else "unknown"
 
 
 def js_runtimes() -> dict[str, str]:
@@ -68,8 +71,12 @@ def check_prerequisites() -> dict[str, str]:
 def probe(source: str | Path) -> MediaInfo:
     """Read the size, codec and audio of a local file or an HTTPS link."""
     remote = isinstance(source, str)
-    command = ["ffprobe", "-v", "error"]
+    # Always read the file as MP4. If ffprobe guessed the type, a playlist posing as a
+    # video could make it open other files or links.
+    command = ["ffprobe", "-v", "error", "-f", "mov"]
     if remote:
+        # ffprobe does not check certificates unless told to.
+        command += ["-tls_verify", "1", "-ca_file", certifi.where()]
         command += ["-protocol_whitelist", "https,tls,tcp"]
     command += [
         "-show_entries",

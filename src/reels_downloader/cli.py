@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import platform
 import sys
+import traceback
 from collections import Counter
 from collections.abc import Sequence
 from datetime import date
@@ -58,8 +59,17 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _printable(text: object) -> str:
+    """Replace control characters, which could otherwise change what the terminal shows."""
+    return "".join(c if c.isprintable() or c == "\n" else "\ufffd" for c in str(text))
+
+
+def _say(message: str) -> None:
+    print(_printable(message), flush=True)
+
+
 def _error(message: str) -> None:
-    print(message, file=sys.stderr)
+    print(_printable(message), file=sys.stderr)
 
 
 def _doctor() -> int:
@@ -115,7 +125,8 @@ class _ProgressLine:
 
 def _describe(result: Result, quality: int) -> str:
     selection = result.selection
-    assert selection is not None
+    if selection is None:
+        return f"  {result.status}: {result.path}"
     details = [f"{selection.width}x{selection.height}", selection.codec]
     if not selection.has_audio:
         details.append("no audio in the source")
@@ -126,6 +137,8 @@ def _describe(result: Result, quality: int) -> str:
     lines = [f"  {result.status}: {result.path}", f"  {', '.join(details)}"]
     if selection.quality != quality:
         lines.append(f"  note: {quality}p is not available, so this is {selection.quality}p")
+    if not selection.language_confirmed:
+        lines.append("  note: could not confirm that this is the original audio language")
     if selection.codec != "H.264":
         lines.append(f"  note: some older players cannot open {selection.codec}")
     return "\n".join(lines)
@@ -146,7 +159,7 @@ def _resolve_all(urls: Sequence[str]) -> list[VideoLink | Result]:
 
 
 def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
-    from .engine import download
+    from .engine import download, redact
 
     items = _resolve_all(args.urls)
     counts: Counter[Status] = Counter()
@@ -154,9 +167,9 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
         prefix = f"[{number}/{len(items)}]"
         if isinstance(item, Result):
             result = item
-            print(f"{prefix} {item.source}", flush=True)
+            _say(f"{prefix} {item.source}")
         else:
-            print(f"{prefix} {item}", flush=True)
+            _say(f"{prefix} {item}")
             line = _ProgressLine()
             try:
                 result = download(
@@ -171,13 +184,18 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
                 )
             except ReelsError as error:
                 result = Result(Status.FAILED, str(item), error=str(error))
+            except Exception as error:  # one bad video must not stop the others
+                if args.verbose:
+                    _error(redact(traceback.format_exc()))
+                message = f"Unexpected problem ({type(error).__name__}). Use -v for details."
+                result = Result(Status.FAILED, str(item), error=message)
             finally:
                 line.clear()
         counts[result.status] += 1
         if result.status is Status.FAILED:
             _error("  failed: " + (result.error or "").replace("\n", "\n  "))
         else:
-            print(_describe(result, args.quality), flush=True)
+            _say(_describe(result, args.quality))
 
     if len(items) > 1:
         print("\n" + ", ".join(f"{counts[s]} {s}" for s in Status if counts[s]))
