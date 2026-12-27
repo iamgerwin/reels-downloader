@@ -1,0 +1,13 @@
+[
+{"format_id": "3058320454526120a", "ext": "m4a", "protocol": "https", "vcodec": "none", "acodec": "mp4a.40.5", "tbr": 67.89, "abr": 67.89},
+{"format_id": "sd", "ext": "mp4", "protocol": "https", "dynamic_range": "SDR"},
+{"format_id": "hd", "ext": "mp4", "protocol": "https", "dynamic_range": "SDR"},
+{"format_id": "3058436804514485v", "ext": "mp4", "protocol": "https", "width": 540, "height": 960, "vcodec": "av01.0.04M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 200.442, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436784514487v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 287.928, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436791181153v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 493.35, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436781181154v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 794.459, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436787847820v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 977.29, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436797847819v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 1356.013, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436794514486v", "ext": "mp4", "protocol": "https", "width": 720, "height": 1280, "vcodec": "av01.0.05M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 1796.354, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "3058436801181152v", "ext": "mp4", "protocol": "https", "width": 1080, "height": 1920, "vcodec": "av01.0.08M.08.0.111.01.01.01.0", "acodec": "none", "tbr": 2675.5, "abr": 0, "dynamic_range": "SDR"}
+]

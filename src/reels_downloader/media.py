@@ -1,0 +1,113 @@
+"""Checks that rely on ffmpeg, ffprobe and the JavaScript runtime."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from .models import MediaInfo, PrerequisiteError, ReelsError, Selection
+
+# yt-dlp's name for each supported runtime, with the oldest version it accepts.
+_RUNTIMES = {"deno": (2, 3), "node": (22, 0)}
+
+
+def _install_hint(linux: str, mac: str, windows: str) -> str:
+    if sys.platform == "darwin":
+        return mac
+    return windows if sys.platform == "win32" else linux
+
+
+def tool_version(command: str, flag: str = "-version") -> str | None:
+    """The first dotted version number a tool prints, or None if it cannot run."""
+    path = shutil.which(command)
+    if not path:
+        return None
+    try:
+        output = subprocess.run([path, flag], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    match = re.search(r"\d+(?:\.\d+)+", output)
+    return match.group() if match else "unknown"
+
+
+def js_runtimes() -> dict[str, str]:
+    """Installed JavaScript runtimes that yt-dlp supports, with their versions."""
+    found = {}
+    for name, minimum in _RUNTIMES.items():
+        version = tool_version(name, "--version")
+        if version and version != "unknown":
+            major, minor = (int(part) for part in version.split(".")[:2])
+            if (major, minor) >= minimum:
+                found[name] = version
+    return found
+
+
+def check_prerequisites() -> dict[str, str]:
+    """Return the usable JavaScript runtimes, or raise with install instructions."""
+    missing = []
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        hint = _install_hint(
+            "sudo apt install ffmpeg", "brew install ffmpeg", "winget install Gyan.FFmpeg"
+        )
+        missing.append(f"ffmpeg and ffprobe are required. Install them with: {hint}")
+    runtimes = js_runtimes()
+    if not runtimes:
+        missing.append(
+            "Node.js 22+ or Deno 2.3+ is required for YouTube. "
+            "Install one from https://nodejs.org or https://deno.com"
+        )
+    if missing:
+        raise PrerequisiteError("\n".join(missing))
+    return runtimes
+
+
+def probe(source: str | Path) -> MediaInfo:
+    """Read the size, codec and audio of a local file or an HTTPS link."""
+    remote = isinstance(source, str)
+    command = ["ffprobe", "-v", "error"]
+    if remote:
+        command += ["-protocol_whitelist", "https,tls,tcp"]
+    command += [
+        "-show_entries",
+        "stream=codec_type,codec_name,width,height:format=duration",
+        "-of",
+        "json",
+        source if remote else str(Path(source).resolve()),
+    ]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+        data = json.loads(done.stdout)
+        video = next(s for s in data["streams"] if s["codec_type"] == "video")
+        duration = data.get("format", {}).get("duration")
+        return MediaInfo(
+            width=video["width"],
+            height=video["height"],
+            video_codec=video["codec_name"],
+            has_audio=any(s["codec_type"] == "audio" for s in data["streams"]),
+            duration=float(duration) if duration else None,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, StopIteration):
+        # Deliberately generic: ffprobe's own message can contain a signed link.
+        raise ReelsError("ffprobe could not read the video.") from None
+
+
+def verify(path: Path, selection: Selection, expected_duration: float | None) -> None:
+    """Raise if a finished file does not match what was selected."""
+    info = probe(path)
+    if (info.width, info.height) != (selection.width, selection.height):
+        raise ReelsError(
+            f"The saved video is {info.width}x{info.height}, "
+            f"expected {selection.width}x{selection.height}."
+        )
+    if selection.has_audio and not info.has_audio:
+        raise ReelsError("The saved video has no audio, but the source does.")
+    if expected_duration and info.duration is not None:
+        allowed = max(1.0, expected_duration * 0.01)
+        if abs(info.duration - expected_duration) > allowed:
+            raise ReelsError(
+                f"The saved video lasts {info.duration:.1f} s, expected {expected_duration:.1f} s."
+            )

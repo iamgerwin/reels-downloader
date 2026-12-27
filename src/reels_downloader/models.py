@@ -1,0 +1,107 @@
+"""Data types shared by the other modules."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+QUALITIES = (480, 720, 1080)
+DEFAULT_QUALITY = 720
+
+
+class ReelsError(Exception):
+    """A problem with one link, worded for the person running the command."""
+
+
+class PrerequisiteError(ReelsError):
+    """Something the app depends on is not installed."""
+
+
+class Platform(StrEnum):
+    YOUTUBE = "youtube"
+    FACEBOOK = "facebook"
+
+    @property
+    def label(self) -> str:
+        return "YouTube" if self is Platform.YOUTUBE else "Facebook"
+
+
+@dataclass(frozen=True)
+class VideoLink:
+    platform: Platform
+    id: str
+
+    @property
+    def url(self) -> str:
+        """A clean link built from the ID, without tracking parameters."""
+        if self.platform is Platform.YOUTUBE:
+            return f"https://www.youtube.com/shorts/{self.id}"
+        return f"https://www.facebook.com/reel/{self.id}"
+
+    def __str__(self) -> str:
+        return f"{self.platform} {self.id}"
+
+
+@dataclass(frozen=True)
+class ShareLink:
+    """A short Facebook link that has to be followed to learn the video ID."""
+
+    url: str
+
+
+@dataclass(frozen=True)
+class MediaInfo:
+    """What ffprobe reports about a file or remote link."""
+
+    width: int
+    height: int
+    video_codec: str
+    has_audio: bool
+    duration: float | None = None
+
+
+@dataclass(frozen=True)
+class Selection:
+    """The formats chosen for one video."""
+
+    video: dict[str, Any]
+    audio: dict[str, Any] | None
+    width: int
+    height: int
+    codec: str
+    has_audio: bool
+    language: str | None
+
+    @property
+    def quality(self) -> int:
+        return min(self.width, self.height)
+
+    def as_format(self) -> dict[str, Any]:
+        """The value yt-dlp expects back from a format selection function."""
+        if self.audio is None:
+            return self.video
+        return {
+            "format_id": f"{self.video['format_id']}+{self.audio['format_id']}",
+            "ext": "mp4",
+            "requested_formats": [self.video, self.audio],
+            "protocol": f"{self.video['protocol']}+{self.audio['protocol']}",
+        }
+
+
+class Status(StrEnum):
+    SAVED = "saved"
+    SKIPPED = "skipped"
+    PLANNED = "planned"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class Result:
+    status: Status
+    source: str
+    path: Path | None = None
+    selection: Selection | None = None
+    size: int | None = None
+    error: str | None = None

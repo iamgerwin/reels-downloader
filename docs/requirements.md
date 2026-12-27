@@ -14,17 +14,18 @@ reels-dl [OPTIONS] URL [URL ...]
 | --- | --- | --- |
 | `-q`, `--quality {480,720,1080}` | `720` | Target quality |
 | `-o`, `--output DIR` | `./downloads` | Destination folder, created if missing |
-| `-i`, `--input FILE` | none | Read links from a file, one per line; `-` reads standard input |
-| `--cookies-from-browser NAME` | off | Use an existing browser login for restricted videos |
-| `--cookies FILE` | off | Use an exported cookie file instead |
-| `--jobs N` | `1` per platform | Parallel downloads per platform |
+| `-i`, `--input FILE` (Phase 2) | none | Read links from a file, one per line; `-` reads standard input |
+| `--cookies-from-browser NAME` (Phase 2) | off | Use an existing browser login for restricted videos |
+| `--cookies FILE` (Phase 2) | off | Use an exported cookie file instead |
+| `--jobs N` (Phase 2) | `1` per platform | Parallel downloads per platform |
 | `--overwrite` | off | Replace existing files instead of skipping them |
 | `--dry-run` | off | Show what would be downloaded |
-| `--json` | off | Print machine-readable results |
+| `--json` (Phase 2) | off | Print machine-readable results |
 | `--doctor` | off | Check ffmpeg, the JavaScript runtime and the `yt-dlp` version |
 | `-v`, `--verbose` | off | Show detailed logs |
+| `--version` | | Show the version |
 
-Exit codes: `0` every link succeeded, `1` at least one failed, `2` invalid usage or missing prerequisite.
+Exit codes: `0` every link succeeded or was skipped, `1` at least one failed (including unsupported links), `2` invalid usage or missing prerequisite, `130` stopped with Ctrl-C.
 
 ## Supported links
 

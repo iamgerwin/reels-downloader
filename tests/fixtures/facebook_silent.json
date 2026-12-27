@@ -1,0 +1,9 @@
+[
+{"format_id": "sd", "ext": "mp4", "protocol": "https", "dynamic_range": "SDR"},
+{"format_id": "hd", "ext": "mp4", "protocol": "https", "dynamic_range": "SDR"},
+{"format_id": "1479597486947947v", "ext": "mp4", "protocol": "https", "width": 360, "height": 636, "vcodec": "av01.0.01M.08.0.110.01.01.01.0", "acodec": "none", "tbr": 83.213, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "1479597473614615v", "ext": "mp4", "protocol": "https", "width": 480, "height": 848, "vcodec": "av01.0.04M.08.0.110.01.01.01.0", "acodec": "none", "tbr": 133.679, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "1479597476947948v", "ext": "mp4", "protocol": "https", "width": 480, "height": 848, "vcodec": "av01.0.04M.08.0.110.01.01.01.0", "acodec": "none", "tbr": 194.132, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "1479597480281281v", "ext": "mp4", "protocol": "https", "width": 480, "height": 848, "vcodec": "av01.0.04M.08.0.110.01.01.01.0", "acodec": "none", "tbr": 305.967, "abr": 0, "dynamic_range": "SDR"},
+{"format_id": "1479597483614614v", "ext": "mp4", "protocol": "https", "width": 480, "height": 848, "vcodec": "av01.0.04M.08.0.110.01.01.01.0", "acodec": "none", "tbr": 500.856, "abr": 0, "dynamic_range": "SDR"}
+]

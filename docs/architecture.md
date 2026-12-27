@@ -27,14 +27,14 @@ Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read t
 | --- | --- |
 | Video | One video stream whose size matches the selected format |
 | Audio | Present if the source offered audio; some Reels are silent |
-| Duration | Within 1 second of the reported duration |
+| Duration | Within 1 second or 1% of the reported duration, whichever is larger |
 | Language | Checked when selecting, because saved files do not label it reliably |
 
 ## Share links
 
 Facebook's `facebook.com/share/...` links redirect to the full link. The app resolves them itself:
 
-1. Send a `HEAD` request without a browser-style User-Agent. A browser-style one returned HTTP 400.
+1. Send a `HEAD` request with the User-Agent `reels-dl/VERSION`. A browser-style one returned HTTP 400, and sending none led to an "unsupported browser" page.
 2. Accept the result only if it is a supported `facebook.com` video link.
 3. Extract the video ID and discard everything else. Facebook adds tracking parameters to the redirect.
 4. If it leads to a login page, report that the link needs a login or has expired.
@@ -54,8 +54,9 @@ For each video format, `short_side = min(width, height)`. If Facebook gives no d
    3. Standard dynamic range
    4. Direct HTTPS over HLS
    5. Higher bitrate
-5. If the video has no audio of its own, add the best separate track: original language, then AAC, then higher bitrate.
-6. If the source has no audio at all, save the video without it and say so.
+5. If the video has no audio of its own, add the best separate track: original language, then AAC, then the normal track over YouTube's volume-compressed (`drc`) copy, then higher bitrate.
+6. If there are no separate tracks but some formats include audio, choose only among those, so sound is not lost.
+7. If the source has no audio at all, save the video without it and say so.
 
 **Language must come before codec.** With the `web_embedded` client, YouTube offers one combined file per language. The first version of these rules picked an Arabic dub there; checking language first picks the original.
 
@@ -73,6 +74,8 @@ Size takes priority over codec. The app reports when a file uses AV1 or VP9.
 
 ## Retries
 
+> The IPv4 rule and the 360p rule are built. The retry sequence is planned for Phase 2; for now a 403 is reported straight away.
+
 **YouTube requests use IPv4 from the first attempt** (`source_address` set to `0.0.0.0`). In testing, IPv6 was blocked while IPv4 kept working. If the machine has no IPv4 connection, the app uses the system default.
 
 Each retry starts again from reading formats, because a 403 needs a fresh set of links.
@@ -85,7 +88,7 @@ Each retry starts again from reading formats, because a 403 needs a fresh set of
 
 - All three worked over IPv4 when tested separately. `web_embedded` only works for videos that allow embedding.
 - If all three fail, stop sending YouTube requests for the rest of the batch and suggest trying again later. A blocked address can stay blocked for 20 minutes or more, and further requests may prolong it.
-- A result limited to 360p when more was requested counts as a failed attempt. After the last attempt it may be saved with a clear warning, but only if its audio is the original language.
+- If YouTube offers only its basic 360p file (format `18`) when more was requested, that counts as a failed attempt. It is never saved, because nothing in that response shows whether the audio is a dub.
 - Facebook retries network errors only. A login or "not available" response fails immediately.
 - Cookies are never used unless requested on the command line.
 
@@ -93,13 +96,15 @@ Client names will change over time, so they belong in one configuration constant
 
 ## Parallel downloads
 
+> Planned for Phase 2. Phase 1 downloads one video at a time.
+
 One worker per platform by default, so YouTube and Facebook run side by side while each site gets one request at a time. Large YouTube batches add a 5 s delay between videos. Each worker uses its own `YoutubeDL` instance.
 
 `--jobs` raises the limit, but the gain is modest and more requests raise the risk of a block.
 
 ## Errors
 
-`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is.
+`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is.
 
 | Observed message | Category | What the app should say |
 | --- | --- | --- |
@@ -126,7 +131,7 @@ src/reels_downloader/
   cli.py        options, output, exit codes
   links.py      validation, share links, deduplication
   formats.py    quality and audio selection
-  engine.py     yt-dlp integration, retries, error categories
+  engine.py     yt-dlp integration and error messages
   media.py      ffmpeg and ffprobe checks
   models.py     shared data types
 tests/

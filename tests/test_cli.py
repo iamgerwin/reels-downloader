@@ -1,0 +1,104 @@
+import pytest
+
+from reels_downloader import cli, engine, links, media
+from reels_downloader.models import ReelsError, Result, Selection, Status
+
+SHORT = "https://www.youtube.com/shorts/5DKndqOJ0c4"
+REEL = "https://www.facebook.com/reel/1006644072202382"
+SHARE = "https://www.facebook.com/share/v/AbC123xyz/"
+
+
+def selection(width=720, height=1280, codec="H.264", has_audio=True, language=None):
+    return Selection({"format_id": "x"}, None, width, height, codec, has_audio, language)
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """Pretend every prerequisite is present and every download succeeds."""
+    made = []
+
+    def download(link, quality, folder, **extra):
+        made.append((str(link), quality, extra))
+        return Result(Status.SAVED, str(link), folder / f"{link.id}.mp4", selection(), 1_000_000)
+
+    monkeypatch.setattr(cli, "check_prerequisites", lambda: {"node": "26.0.0"})
+    monkeypatch.setattr(engine, "download", download)
+    return made
+
+
+def test_downloads_each_link_at_720_by_default(calls, tmp_path, capsys):
+    assert cli.main([SHORT, REEL, "-o", str(tmp_path)]) == 0
+    assert [(name, quality) for name, quality, _ in calls] == [
+        ("youtube 5DKndqOJ0c4", 720),
+        ("facebook 1006644072202382", 720),
+    ]
+    assert "2 saved" in capsys.readouterr().out
+
+
+def test_share_link_and_reel_link_download_once(calls, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "resolve_link", lambda u: links.resolve_link(u, lambda _: REEL))
+    assert cli.main([REEL, SHARE, REEL + "?mibextid=1", "-o", str(tmp_path)]) == 0
+    assert len(calls) == 1
+
+
+def test_one_failure_does_not_stop_the_rest(calls, tmp_path, monkeypatch, capsys):
+    good = engine.download
+
+    def flaky(link, *args, **extra):
+        if link.platform == "youtube":
+            raise ReelsError("refused")
+        return good(link, *args, **extra)
+
+    monkeypatch.setattr(engine, "download", flaky)
+    assert cli.main([SHORT, "https://vimeo.com/1", REEL, "-o", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert "1 saved, 2 failed" in captured.out
+    assert "failed: refused" in captured.err
+    assert "Unsupported link: https://vimeo.com/1" in captured.err
+
+
+@pytest.mark.parametrize("arguments", [[], ["-q", "999", SHORT], ["--nope", SHORT]])
+def test_invalid_usage_exits_2(arguments, calls):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(arguments)
+    assert stopped.value.code == 2
+
+
+def test_output_path_that_is_a_file_exits_2(calls, tmp_path):
+    (tmp_path / "file").touch()
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([SHORT, "-o", str(tmp_path / "file")])
+    assert stopped.value.code == 2
+
+
+def test_missing_ffmpeg_exits_2_with_instructions(monkeypatch, capsys):
+    monkeypatch.setattr(media.shutil, "which", lambda _: None)
+    monkeypatch.setattr(media.sys, "platform", "linux")
+    assert cli.main([SHORT]) == 2
+    error = capsys.readouterr().err
+    assert "sudo apt install ffmpeg" in error
+    assert "Node.js 22+ or Deno 2.3+" in error
+
+
+def test_doctor_reports_missing_tools(monkeypatch, capsys):
+    monkeypatch.setattr(media.shutil, "which", lambda _: None)
+    assert cli.main(["--doctor"]) == 2
+    assert "missing" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("version", "accepted"), [("26.15.1", True), ("22.0.0", True), ("20.19.0", False)]
+)
+def test_node_version_limit(monkeypatch, version, accepted):
+    monkeypatch.setattr(media, "tool_version", lambda name, _: version if name == "node" else None)
+    assert ("node" in media.js_runtimes()) is accepted
+
+
+def test_notes_explain_surprises():
+    text = cli._describe(
+        Result(Status.SAVED, "x", size=5, selection=selection(540, 960, "AV1", has_audio=False)),
+        480,
+    )
+    assert "480p is not available, so this is 540p" in text
+    assert "cannot open AV1" in text
+    assert "no audio in the source" in text
