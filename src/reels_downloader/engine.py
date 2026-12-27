@@ -25,6 +25,8 @@ Log = Callable[[str], None]
 os.environ["YTDLP_NO_PLUGINS"] = "1"
 
 _EXTRACTORS = ["youtube", "facebook", "facebook:reel"]
+# What yt-dlp says when it found nothing to download. The reason is only in its warnings.
+_NOTHING_FOUND = ("Requested format is not available", "No video formats found")
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 
 
@@ -96,12 +98,16 @@ def file_name(link: VideoLink, selection: Selection) -> str:
 def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     """Turn a yt-dlp failure into one short message."""
     text = redact(str(error))
-    if any("HTTP Error 403" in message for message in (text, *messages)):
+    nothing_found = any(phrase in text for phrase in _NOTHING_FOUND)
+    causes = [text, *messages] if nothing_found else [text]
+    if any("HTTP Error 403" in cause for cause in causes):
         return (
             f"{link.platform.label} refused the connection (HTTP 403). This is often "
             "temporary: wait 20 minutes or more, then try again. If it continues, update with: "
             "uv tool upgrade reels-downloader"
         )
+    if nothing_found:
+        return "No downloadable video was found."
     text = re.sub(r"^(ERROR:\s*)?(\[[^\]]+\]\s*)?([\w-]+:\s+)?", "", text, count=1)
     # The rest of these messages is advice about yt-dlp options this app does not have.
     text = re.split(
@@ -129,6 +135,18 @@ def _is_limited(link: VideoLink, selection: Selection, quality: int) -> bool:
         and selection.video["format_id"].split("-")[0] == _LIMITED_FORMAT
         and selection.quality < quality
     )
+
+
+def _check_video(link: VideoLink, info: dict[str, Any]) -> None:
+    """Refuse anything other than the one finished video that was asked for."""
+    if info.get("_type", "video") != "video":
+        return
+    if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming", "post_live"):
+        raise ReelsError("This is a live stream, which has no finished video to download yet.")
+    if info.get("id") != link.id:
+        raise ReelsError(
+            f"{link.platform.label} returned a different video than the one asked for."
+        )
 
 
 def download(
@@ -161,6 +179,9 @@ def download(
             raise _AlreadySaved(target)
         yield chosen.as_format()
 
+    def check(info: dict[str, Any], *, incomplete: bool = False) -> None:
+        _check_video(link, info)
+
     def report(status: dict[str, Any]) -> None:
         if progress and status.get("status") == "downloading":
             total = status.get("total_bytes") or status.get("total_bytes_estimate")
@@ -173,6 +194,7 @@ def download(
         "allowed_extractors": _EXTRACTORS,
         "js_runtimes": {name: {} for name in runtimes},
         "noplaylist": True,
+        "match_filter": check,
         "format": choose,
         "merge_output_format": "mp4",
         "postprocessors": [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}],

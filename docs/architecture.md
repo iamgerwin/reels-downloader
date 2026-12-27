@@ -21,6 +21,10 @@ links -> validate -> follow share links -> deduplicate
 
 Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.
 
+### Only the requested video
+
+Before choosing a format, the app refuses live streams, which would download without end, and any video whose ID differs from the link. Without the second check, a page with several videos could save the wrong one under the requested name.
+
 ### Verification
 
 | Check | Rule |
@@ -115,14 +119,17 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 | `This video is unavailable` | Removed or wrong link | Check that it opens in a browser |
 | Facebook `No video found` | Unclear | Removed, private or login needed; Facebook does not say which |
 | `HTTP Error 403` | Blocked | Retries were used; try again later, then update |
+| `No video formats found` | Nothing to download | No downloadable video was found |
 | `No suitable extractor` | Unsupported link | Which link forms are accepted |
 
-A YouTube block can also surface as `Requested format is not available`, with the 403 only in an earlier warning. The app must collect warnings to classify this correctly.
+A YouTube block can also surface as `Requested format is not available`, with the 403 only in an earlier warning. The app must collect warnings to classify this correctly, but only use them when the final message gives no reason itself.
 
 ## Security
 
 - Restrict `yt-dlp` with `allowed_extractors` to `youtube`, `facebook` and `facebook:reel`.
 - Ignore the user's global `yt-dlp` configuration, and never load `yt-dlp` plugins. Plugins are code that `yt-dlp` would otherwise run from its config folders or the Python path.
+- Send every request through the proxy `yt-dlp` uses. Share links and `ffprobe` need this set separately, and a direct connection would reveal the user's address. If the proxy type is not supported, that request is not made.
+- Pass the proxy to `ffprobe` in the environment, not as an argument, because it can contain a password.
 - Check TLS certificates when `ffprobe` opens a remote link. It does not do this by default, so the app passes a certificate list.
 - Make `ffprobe` read every file as MP4. If it guessed the type, a playlist posing as a video could make it open other files or links.
 - Build file names from the platform and validated ID, never the video title.
@@ -140,6 +147,7 @@ src/reels_downloader/
   formats.py    quality and audio selection
   engine.py     yt-dlp integration and error messages
   media.py      ffmpeg and ffprobe checks
+  proxy.py      proxy settings shared by all requests
   models.py     shared data types
 tests/
   fixtures/     saved format lists with signed links removed

@@ -66,6 +66,21 @@ def test_trusted_certificate_is_accepted(server, monkeypatch):
     assert media.probe(url).width == 72
 
 
+def test_remote_check_uses_the_proxy_without_exposing_it(monkeypatch):
+    seen = {}
+
+    def run(command, env, **_):
+        seen.update(command=command, env=env)
+        raise OSError
+
+    monkeypatch.setattr(media.subprocess, "run", run)
+    monkeypatch.setenv("HTTPS_PROXY", "http://user:SECRET@proxy:1")
+    with pytest.raises(ReelsError):
+        media.probe("https://x.fbcdn.net/v.mp4")
+    assert seen["env"]["http_proxy"] == "http://user:SECRET@proxy:1"
+    assert "SECRET" not in " ".join(seen["command"])
+
+
 def test_plain_http_is_refused():
     with pytest.raises(ReelsError):
         media.probe("http://127.0.0.1:9/video.mp4")

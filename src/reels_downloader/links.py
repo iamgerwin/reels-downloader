@@ -5,10 +5,13 @@ from __future__ import annotations
 import http.client
 import re
 from collections.abc import Callable
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from . import __version__
 from .models import Platform, ReelsError, ShareLink, VideoLink
+from .proxy import https_proxy
 
 ACCEPTED_FORMS = (
     "youtube.com/shorts/ID, youtu.be/ID, facebook.com/reel/ID, facebook.com/watch/?v=ID, "
@@ -73,18 +76,24 @@ def parse_link(text: str) -> VideoLink | ShareLink:
     raise _unsupported(text)
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    """Reports redirects instead of following them, so each step can be checked first."""
+
+    def redirect_request(self, *_: object) -> None:
+        return None
+
+
 def fetch_redirect(url: str) -> str | None:
     """Return where a Facebook link points, or None if it does not redirect."""
-    parts = urlsplit(url)
-    target = parts.path + (f"?{parts.query}" if parts.query else "")
-    connection = http.client.HTTPSConnection(parts.hostname or "", timeout=_TIMEOUT)
+    proxy = https_proxy(url)
+    opener = build_opener(ProxyHandler({"https": proxy} if proxy else {}), _NoRedirect)
+    request = Request(url, method="HEAD", headers={"User-Agent": _USER_AGENT})
     try:
-        connection.request("HEAD", target, headers={"User-Agent": _USER_AGENT})
-        response = connection.getresponse()
-        location = response.getheader("Location")
-        return location if 300 <= response.status < 400 else None
-    finally:
-        connection.close()
+        opener.open(request, timeout=_TIMEOUT).close()
+    except HTTPError as error:  # urllib reports an unfollowed redirect as an error
+        with error:
+            return error.headers.get("Location") if 300 <= error.code < 400 else None
+    return None
 
 
 def resolve_share_link(link: ShareLink, fetch: Fetch = fetch_redirect) -> VideoLink:

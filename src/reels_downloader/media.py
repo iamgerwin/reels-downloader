@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 import certifi
 
 from .models import MediaInfo, PrerequisiteError, ReelsError, Selection
+from .proxy import https_proxy
 
 # yt-dlp's name for each supported runtime, with the oldest version it accepts.
 _RUNTIMES = {"deno": (2, 3), "node": (22, 0)}
@@ -70,23 +72,30 @@ def check_prerequisites() -> dict[str, str]:
 
 def probe(source: str | Path) -> MediaInfo:
     """Read the size, codec and audio of a local file or an HTTPS link."""
-    remote = isinstance(source, str)
+    environment = dict(os.environ)
     # Always read the file as MP4. If ffprobe guessed the type, a playlist posing as a
     # video could make it open other files or links.
     command = ["ffprobe", "-v", "error", "-f", "mov"]
-    if remote:
+    if isinstance(source, str):
         # ffprobe does not check certificates unless told to.
         command += ["-tls_verify", "1", "-ca_file", certifi.where()]
-        command += ["-protocol_whitelist", "https,tls,tcp"]
+        command += ["-protocol_whitelist", "https,tls,tcp,httpproxy"]
+        # It also only knows http_proxy. The value can hold a password, so it is passed in the
+        # environment and not as an argument, which other users could see.
+        environment.pop("http_proxy", None)
+        if proxy := https_proxy(source):
+            environment["http_proxy"] = proxy
     command += [
         "-show_entries",
         "stream=codec_type,codec_name,width,height:format=duration",
         "-of",
         "json",
-        source if remote else str(Path(source).resolve()),
+        source if isinstance(source, str) else str(source.resolve()),
     ]
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+        done = subprocess.run(
+            command, capture_output=True, text=True, timeout=60, check=True, env=environment
+        )
         data = json.loads(done.stdout)
         video = next(s for s in data["streams"] if s["codec_type"] == "video")
         duration = data.get("format", {}).get("duration")

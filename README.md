@@ -33,6 +33,8 @@ Good to know:
 
 - If the requested quality does not exist, the closest suitable one is saved and the app tells you.
 - Facebook 1080p usually comes as AV1 or VP9, which some older players cannot open.
+- Live streams are refused until they have ended and YouTube has processed them.
+- An HTTP proxy set in `HTTPS_PROXY` is used for every request. With a SOCKS proxy, use full video links, because share links are not supported.
 - Files that already exist are skipped. Use `--overwrite` to replace them.
 
 ## Update

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import os
 import platform
+import signal
 import sys
 import traceback
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import date
 from pathlib import Path
+from types import FrameType
 
 from . import __version__
 from .links import resolve_link
@@ -61,7 +65,30 @@ def _parser() -> argparse.ArgumentParser:
 
 def _printable(text: object) -> str:
     """Replace control characters, which could otherwise change what the terminal shows."""
-    return "".join(c if c.isprintable() or c == "\n" else "\ufffd" for c in str(text))
+    return "".join(c if c.isprintable() or c == "\n" else "?" for c in str(text))
+
+
+def _allow_any_text() -> None:
+    """Show "?" for characters the terminal cannot display, instead of crashing."""
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+
+
+@contextlib.contextmanager
+def _clean_exit_when_stopped() -> Iterator[None]:
+    """Turn a stop request or closed terminal into a normal exit, so partial files are removed."""
+
+    def stop(number: int, _: FrameType | None) -> None:
+        raise SystemExit(128 + number)
+
+    names = [name for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    before = {name: signal.signal(getattr(signal, name), stop) for name in names}
+    try:
+        yield
+    finally:
+        for name, handler in before.items():
+            signal.signal(getattr(signal, name), handler)
 
 
 def _say(message: str) -> None:
@@ -203,6 +230,7 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    _allow_any_text()
     parser = _parser()
     args = parser.parse_args(argv)
     if args.doctor:
@@ -217,7 +245,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         _error(str(error))
         return EXIT_USAGE
     try:
-        return _run(args, runtimes)
+        with _clean_exit_when_stopped():
+            return _run(args, runtimes)
     except KeyboardInterrupt:
         _error("\nStopped.")
         return EXIT_INTERRUPTED
+    except BrokenPipeError:  # the program reading the output, such as head, has closed
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return EXIT_FAILED

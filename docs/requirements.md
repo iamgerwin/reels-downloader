@@ -25,7 +25,7 @@ reels-dl [OPTIONS] URL [URL ...]
 | `-v`, `--verbose` | off | Show detailed logs |
 | `--version` | | Show the version |
 
-Exit codes: `0` every link succeeded or was skipped, `1` at least one failed (including unsupported links), `2` invalid usage or missing prerequisite, `130` stopped with Ctrl-C.
+Exit codes: `0` every link succeeded or was skipped, `1` at least one failed (including unsupported links), `2` invalid usage or missing prerequisite, `130` stopped with Ctrl-C, `143` asked to stop by the system.
 
 ## Supported links
 
@@ -56,6 +56,7 @@ Share links are [resolved to the full link](architecture.md#share-links) first. 
 ## Out of scope for v1
 
 - Whole channels, profiles, pages or playlists
+- Live streams that have not finished
 - Other sites
 - Editing, captions or watermark removal
 - A graphical or hosted version

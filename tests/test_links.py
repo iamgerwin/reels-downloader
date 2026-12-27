@@ -1,3 +1,6 @@
+import io
+from urllib.error import HTTPError
+
 import pytest
 
 from reels_downloader import links
@@ -110,33 +113,43 @@ def test_share_link_with_malformed_redirect_is_handled(location):
         links.resolve_link(SHARE, fetch)
 
 
+class Opener:
+    """Stands in for urllib and records the request."""
+
+    def __init__(self, status, location):
+        self.status, self.location = status, location
+
+    def __call__(self, *handlers):
+        self.proxies = handlers[0].proxies
+        return self
+
+    def open(self, request, timeout):
+        self.request, self.timeout = request, timeout
+        headers = {"Location": self.location} if self.location else {}
+        if self.status != 200:
+            raise HTTPError(request.full_url, self.status, "", headers, io.BytesIO())
+        return io.BytesIO()
+
+
 @pytest.mark.parametrize(
     ("status", "location", "expected"),
     [(302, REEL.url, REEL.url), (200, None, None), (404, REEL.url, None)],
 )
-def test_fetch_redirect_asks_politely_and_only_reads_the_header(
-    monkeypatch, status, location, expected
-):
-    sent = {}
-
-    class Connection:
-        def __init__(self, host, timeout):
-            sent.update(host=host, timeout=timeout)
-
-        def request(self, method, target, headers):
-            sent.update(method=method, target=target, headers=headers)
-
-        def getresponse(self):
-            return type("R", (), {"status": status, "getheader": lambda _, name: location})()
-
-        def close(self):
-            sent["closed"] = True
-
-    monkeypatch.setattr(links.http.client, "HTTPSConnection", Connection)
+def test_fetch_redirect_only_reads_the_header(monkeypatch, status, location, expected):
+    opener = Opener(status, location)
+    monkeypatch.setattr(links, "build_opener", opener)
     assert links.fetch_redirect(SHARE) == expected
-    assert (sent["host"], sent["method"]) == ("www.facebook.com", "HEAD")
-    assert sent["headers"]["User-Agent"].startswith("reels-dl/")
-    assert sent["timeout"] and sent["closed"]
+    assert opener.request.get_method() == "HEAD"
+    assert opener.request.get_header("User-agent").startswith("reels-dl/")
+    assert opener.timeout
+
+
+def test_fetch_redirect_uses_the_configured_proxy(monkeypatch):
+    opener = Opener(302, REEL.url)
+    monkeypatch.setattr(links, "build_opener", opener)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:8080")
+    links.fetch_redirect(SHARE)
+    assert opener.proxies == {"https": "http://127.0.0.1:8080"}
 
 
 def test_share_link_with_non_ascii_redirect_is_handled():

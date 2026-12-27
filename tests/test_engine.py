@@ -42,6 +42,7 @@ def fake(monkeypatch):
             self.formats = [VIDEO, AUDIO]
             self.media = {}
             self.duration = 2.0
+            self.info = {}
             self.error = None
             self.warnings = ()
             self.options = None
@@ -65,13 +66,15 @@ def fake(monkeypatch):
                 self.options["logger"].warning(message)
             if state.error:
                 raise DownloadError(state.error)
+            found = {"id": url.rsplit("/", 1)[1], "duration": state.duration, **state.info}
+            self.options["match_filter"](found, incomplete=False)
             if not list(self.options["format"]({"formats": state.formats})):
                 raise DownloadError("ERROR: [youtube] x: Requested format is not available")
             if download:
                 state.downloads += 1
                 template = self.options["outtmpl"]["default"]
                 make_media(template % {"ext": "mp4"}, **state.media)
-            return {"duration": state.duration}
+            return found
 
     monkeypatch.setattr(engine, "YoutubeDL", FakeYoutubeDL)
     monkeypatch.setattr(engine, "has_ipv4", lambda: True)
@@ -169,6 +172,36 @@ def test_limited_youtube_response_is_refused(fake, tmp_path):
     ]
     with pytest.raises(ReelsError, match="limited 360p version"):
         run(SHORT, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("info", "message"),
+    [
+        ({"is_live": True}, "live stream"),
+        ({"live_status": "is_upcoming"}, "live stream"),
+        ({"id": "999"}, "different video"),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_only_the_requested_finished_video_is_accepted(fake, tmp_path, info, message, dry_run):
+    fake.info = info
+    with pytest.raises(ReelsError, match=message):
+        run(REEL, tmp_path, dry_run=dry_run)
+    assert fake.downloads == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_unrelated_403_warning_does_not_hide_the_real_reason(fake, tmp_path):
+    fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
+    fake.error = "ERROR: [youtube] x: Private video"
+    with pytest.raises(ReelsError, match=r"^Private video$"):
+        run(SHORT, tmp_path)
+
+
+def test_nothing_found_does_not_mention_ytdlp_options(fake, tmp_path):
+    fake.formats = []
+    with pytest.raises(ReelsError, match=r"^No downloadable video was found\.$"):
+        run(REEL, tmp_path)
 
 
 def test_hidden_403_is_explained(fake, tmp_path):

@@ -1,3 +1,6 @@
+import io
+import signal
+
 import pytest
 
 from reels_downloader import cli, engine, links, media
@@ -115,6 +118,23 @@ def test_control_characters_never_reach_the_terminal(calls, tmp_path, capsys):
     captured = capsys.readouterr()
     assert "\x1b" not in captured.out + captured.err
     assert "\x07" not in captured.out + captured.err
+
+
+def test_output_that_cannot_show_a_character_does_not_crash(calls, tmp_path, monkeypatch):
+    output = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+    monkeypatch.setattr(cli.sys, "stdout", output)
+    monkeypatch.setattr(cli.sys, "stderr", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
+    assert cli.main([SHORT, "https://evil.example/\x1b", "-o", str(tmp_path / "vid\u00e9os")]) == 1
+    output.flush()
+    assert b"vid?os" in output.buffer.getvalue()
+
+
+def test_stop_request_exits_normally_and_restores_the_handler():
+    before = signal.getsignal(signal.SIGTERM)
+    with pytest.raises(SystemExit) as stopped, cli._clean_exit_when_stopped():
+        signal.raise_signal(signal.SIGTERM)
+    assert stopped.value.code == 128 + signal.SIGTERM
+    assert signal.getsignal(signal.SIGTERM) is before
 
 
 def test_unconfirmed_language_is_mentioned():
