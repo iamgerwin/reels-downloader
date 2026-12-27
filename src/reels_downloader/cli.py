@@ -152,8 +152,9 @@ class _ProgressLine:
 
 def _describe(result: Result, quality: int) -> str:
     selection = result.selection
-    if selection is None:
-        return f"  {result.status}: {result.path}"
+    if selection is None:  # skipped without asking the site, so only the file is known
+        size = "" if result.size is None else f"\n  {_megabytes(result.size)}"
+        return f"  {result.status}: {result.path}{size}"
     details = [f"{selection.width}x{selection.height}", selection.codec]
     if not selection.has_audio:
         details.append("no audio in the source")

@@ -3,7 +3,7 @@
 ## Flow
 
 ```text
-links -> validate -> follow share links -> deduplicate
+links -> validate -> follow share links -> deduplicate -> skip if already saved
       -> read formats + select + download (one yt-dlp pass) -> merge -> verify -> save
                           ^                       |
                           +---- retry on 403 -----+
@@ -13,9 +13,16 @@ links -> validate -> follow share links -> deduplicate
 2. **Validate links.** Accept only the known Facebook and YouTube forms.
 3. **Follow share links.** See [Share links](#share-links).
 4. **Deduplicate** by platform and video ID. This must come after step 3, because a share link and a Reel link can be the same video.
-5. **Read, select and download** in one `yt-dlp` pass, to a temporary name in the output folder.
-6. **Merge** into MP4 without re-encoding.
-7. **Verify** with `ffprobe`, then rename to the final name. An incomplete file never has a final name.
+5. **Skip** the video if the requested quality is already saved. See [Already saved](#already-saved).
+6. **Read, select and download** in one `yt-dlp` pass, to a temporary name in the output folder.
+7. **Merge** into MP4 without re-encoding.
+8. **Verify** with `ffprobe`, then rename to the final name. An incomplete file never has a final name.
+
+### Already saved
+
+File names contain the quality that was actually saved, which is normally known only after reading the formats. The requested quality is the exception: whenever it exists it is the first choice, so a file with that name means there is nothing left to do. The app checks for it before contacting the site.
+
+If a different size was saved, such as 540p for a 480p request, the app still has to read the formats before it can skip the video.
 
 ### One pass only
 

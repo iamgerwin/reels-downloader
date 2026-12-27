@@ -103,6 +103,29 @@ def test_skips_then_overwrites(fake, tmp_path):
     assert fake.downloads == 2
 
 
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, dry_run):
+    saved = tmp_path / "youtube_5DKndqOJ0c4_720p.mp4"
+    saved.write_bytes(b"12345")
+    fake.error = "ERROR: the site was contacted"
+    result = run(SHORT, tmp_path, dry_run=dry_run)
+    assert (result.status, result.path, result.size) == (Status.SKIPPED, saved, 5)
+    assert fake.options is None
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("youtube_5DKndqOJ0c4_720p.mp4", {"overwrite": True}),
+        ("youtube_5DKndqOJ0c4_480p.mp4", {}),
+        ("facebook_5DKndqOJ0c4_720p.mp4", {}),
+    ],
+)
+def test_any_other_saved_file_does_not_count(fake, tmp_path, name, extra):
+    (tmp_path / name).touch()
+    assert run(SHORT, tmp_path, dry_run=True, **extra).status is Status.PLANNED
+
+
 @needs_ffmpeg
 @pytest.mark.parametrize(
     ("media", "duration", "message"),

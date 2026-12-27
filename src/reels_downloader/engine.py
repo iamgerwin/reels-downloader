@@ -31,7 +31,7 @@ _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 
 
 class _AlreadySaved(Exception):
-    """Stops yt-dlp once the selected quality turns out to be on disk."""
+    """Stops early because the right file is already on disk."""
 
     def __init__(self, path: Path) -> None:
         super().__init__(path)
@@ -91,8 +91,8 @@ def has_ipv4() -> bool:
     return True
 
 
-def file_name(link: VideoLink, selection: Selection) -> str:
-    return f"{link.platform}_{link.id}_{selection.quality}p.mp4"
+def file_name(link: VideoLink, quality: int) -> str:
+    return f"{link.platform}_{link.id}_{quality}p.mp4"
 
 
 def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
@@ -174,7 +174,7 @@ def download(
             raise ReelsError(
                 "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
             )
-        target = folder / file_name(link, chosen)
+        target = folder / file_name(link, chosen.quality)
         if not overwrite and target.exists():
             raise _AlreadySaved(target)
         yield chosen.as_format()
@@ -205,13 +205,22 @@ def download(
         options["source_address"] = "0.0.0.0"  # nosec B104
 
     try:
+        # The requested quality is always the first choice, so if it is already here there is
+        # nothing to ask the site. Other sizes are only known after reading the formats.
+        requested = folder / file_name(link, quality)
+        if not overwrite and requested.exists():
+            raise _AlreadySaved(requested)
+
         if dry_run:
             with YoutubeDL(options) as ydl:
                 ydl.extract_info(link.url, download=False)
             if chosen is None:
                 raise ReelsError("No downloadable video was found.")
             return Result(
-                Status.PLANNED, str(link), folder / file_name(link, chosen), selection=chosen
+                Status.PLANNED,
+                str(link),
+                folder / file_name(link, chosen.quality),
+                selection=chosen,
             )
 
         folder.mkdir(parents=True, exist_ok=True)
@@ -224,7 +233,7 @@ def download(
             if chosen is None or not finished.is_file():
                 raise ReelsError("No downloadable video was found.")
             media.verify(finished, chosen, info.get("duration"))
-            target = folder / file_name(link, chosen)
+            target = folder / file_name(link, chosen.quality)
             finished.replace(target)
         return Result(Status.SAVED, str(link), target, chosen, target.stat().st_size)
     except _AlreadySaved as found:

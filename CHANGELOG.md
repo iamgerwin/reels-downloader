@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Skip a video straight away, without contacting the site, if the requested quality is already saved. Repeating a finished command now takes about a second and works offline. The skipped file is listed with its size only.
+
+### Fixed
+
+- Videos that were already saved are no longer reported as failed when the site cannot be reached.
+
 ## [0.0.1] - 2026-12-28
 
 First release: the `reels-dl` command downloads public Facebook Reels and YouTube Shorts as MP4 files, without a login.

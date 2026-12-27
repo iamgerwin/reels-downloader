@@ -151,3 +151,8 @@ def test_notes_explain_surprises():
     assert "480p is not available, so this is 540p" in text
     assert "cannot open AV1" in text
     assert "no audio in the source" in text
+
+
+def test_file_skipped_without_asking_the_site_shows_its_size():
+    text = cli._describe(Result(Status.SKIPPED, "x", "a.mp4", size=58_600_000), 720)
+    assert text == "  skipped: a.mp4\n  58.6 MB"
