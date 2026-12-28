@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +15,19 @@ _ORIGINAL = 10
 TOLERANCE = 1.15
 
 Format = dict[str, Any]
+Measure = Callable[[int, int], int]
+
+
+def short_side(width: int, height: int) -> int:
+    return min(width, height)
+
+
+def frame_size(width: int, height: int) -> int:
+    """The size YouTube names a video after: the 16:9 frame it fits in, upright or on its side.
+
+    A 1280x546 film is YouTube's 720p, because it fills the width of a 1280x720 frame.
+    """
+    return max(min(width, height), round(max(width, height) * 9 / 16))
 
 
 @dataclass(frozen=True)
@@ -24,10 +37,6 @@ class _Video:
     height: int
     codec: str
     has_audio: bool
-
-    @property
-    def short_side(self) -> int:
-        return min(self.width, self.height)
 
 
 def needs_probe(fmt: Format) -> bool:
@@ -78,8 +87,7 @@ def _videos(formats: Sequence[Format], probed: Mapping[str, MediaInfo]) -> list[
     return videos
 
 
-def _closest_size(videos: Sequence[_Video], quality: int) -> int:
-    sizes = {video.short_side for video in videos}
+def _closest_size(sizes: Iterable[int], quality: int) -> int:
     allowed = [size for size in sizes if size <= quality * TOLERANCE]
     if not allowed:
         return min(sizes)
@@ -100,7 +108,10 @@ def codec_name(codec: str) -> str:
 
 
 def select(
-    formats: Sequence[Format], quality: int, probed: Mapping[str, MediaInfo] | None = None
+    formats: Sequence[Format],
+    quality: int,
+    probed: Mapping[str, MediaInfo] | None = None,
+    measure: Measure = short_side,
 ) -> Selection | None:
     """Choose the best video and audio for a quality, or None if there is no video."""
     videos = _videos(formats, probed or {})
@@ -111,8 +122,9 @@ def select(
     if not videos:
         return None
 
-    size = _closest_size(videos, quality)
-    candidates = [video for video in videos if video.short_side == size]
+    sizes = [measure(video.width, video.height) for video in videos]
+    size = _closest_size(set(sizes), quality)
+    candidates = [video for video, own in zip(videos, sizes, strict=True) if own == size]
 
     def rank(index: int) -> tuple:
         video = candidates[index]
@@ -135,6 +147,7 @@ def select(
         audio=track,
         width=chosen.width,
         height=chosen.height,
+        quality=size,
         codec=codec_name(chosen.codec),
         has_audio=chosen.has_audio or track is not None,
         language=source.get("language"),

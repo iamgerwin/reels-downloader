@@ -50,6 +50,8 @@ class VideoLink:
     def url(self) -> str:
         """A clean link built from the ID, without tracking parameters."""
         if self.platform is Platform.YOUTUBE:
+            # yt-dlp only takes the ID from this, so it works for regular videos too. Unlike a
+            # watch link, it keeps the ID visible in logs, where everything after a ? is hidden.
             return f"https://www.youtube.com/shorts/{self.id}"
         return f"https://www.facebook.com/reel/{self.id}"
 
@@ -83,6 +85,7 @@ class Selection:
     audio: dict[str, Any] | None
     width: int
     height: int
+    quality: int  # the number in names such as 720p
     codec: str
     has_audio: bool
     language: str | None
@@ -90,8 +93,11 @@ class Selection:
     language_confirmed: bool = True
 
     @property
-    def quality(self) -> int:
-        return min(self.width, self.height)
+    def expected_size(self) -> int | None:
+        """The download size in bytes, or None if the site does not give it."""
+        tracks = [track for track in (self.video, self.audio) if track]
+        sizes = [track.get("filesize") or track.get("filesize_approx") for track in tracks]
+        return int(sum(sizes)) if all(sizes) else None
 
     def as_format(self) -> dict[str, Any]:
         """The value yt-dlp expects back from a format selection function."""
@@ -103,6 +109,10 @@ class Selection:
             "requested_formats": [self.video, self.audio],
             "protocol": f"{self.video['protocol']}+{self.audio['protocol']}",
         }
+
+
+def readable_size(size: int) -> str:
+    return f"{size / 1e9:.1f} GB" if size >= 1e9 else f"{size / 1e6:.1f} MB"
 
 
 class Status(StrEnum):

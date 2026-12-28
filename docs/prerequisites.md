@@ -29,7 +29,7 @@ Notes:
 
 | Situation | Login needed? |
 | --- | --- |
-| Public Reel or Short | No |
+| Public Reel, Short or YouTube video | No |
 | Age-restricted video | Yes |
 | Private, friends-only, group or members-only video | Yes, from an account that can already view it |
 | Facebook says "No video found" | Perhaps; the video may also be private or removed |

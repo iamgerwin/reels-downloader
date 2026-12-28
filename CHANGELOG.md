@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
+Regular YouTube videos now work as well as Shorts. For what the app cannot do yet, see the [limitations](docs/usage.md#limitations).
+
+### Added
+
+- Download regular YouTube videos, not only Shorts: `youtube.com/watch?v=ID` links and, for streams that have ended, `youtube.com/live/ID`. If the link also names a playlist, only the one video is downloaded.
+- Show the expected size with `--dry-run`, if the site gives it.
+- Refuse a download that cannot fit on the disk before it starts. A 10-hour video can take 30 GB at 1080p, and twice that while it is being saved.
+
+### Changed
+
+- Wide films on YouTube now get the size that was asked for. Before, 480p could give YouTube's 720p version, and 1080p could give VP9 instead of H.264. The file name uses YouTube's number too, so a wide film saved by an earlier version may be downloaded again.
+
+### Fixed
+
+- Old YouTube videos that only exist in 360p or less can be downloaded. Before, they could be refused as if YouTube had blocked the connection.
+
 ## [0.0.2] - 2026-12-28
 
 Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-of-001) of 0.0.1. The known limitations of 0.0.1 still apply.
@@ -57,6 +75,7 @@ First release: the `reels-dl` command downloads public Facebook Reels and YouTub
 - `fb.watch` links often lead to a login page. The full link works better.
 - Tested on Linux only.
 
-[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/iamgerwin/reels-downloader/releases/tag/v0.0.1

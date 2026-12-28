@@ -28,6 +28,10 @@ If a different size was saved, such as 540p for a 480p request, the app still ha
 
 Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.
 
+### Free space
+
+Once the formats are chosen, the app compares their expected size with the free space and refuses a download that cannot fit. Separate video and audio count twice, because they are merged into a new file before they are removed. If the site gives no size, as with Facebook's `sd` and `hd` files, there is no check.
+
 ### Only the requested video
 
 Before choosing a format, the app refuses live streams, which would download without end, and any video whose ID differs from the link. Without the second check, a page with several videos could save the wrong one under the requested name.
@@ -56,9 +60,16 @@ Facebook's `facebook.com/share/...` links redirect to the full link. The app res
 
 ## Quality selection
 
-For each video format, `short_side = min(width, height)`. If Facebook gives no dimensions, read them with `ffprobe` first. Never assume a size from the names `sd` and `hd`: one tested Reel's `hd` was 480p.
+Every video format gets one size, the number in names such as 720p:
 
-1. Keep formats where `short_side <= requested x 1.15`.
+| Site | Size | Example |
+| --- | --- | --- |
+| YouTube | The short side of the 16:9 frame the video fits in, upright or on its side | 1280x546 is 720p |
+| Facebook | The short side of the video | 720x1280 is 720p |
+
+For normal upright and landscape videos both give the same number. They differ for wide films, where YouTube fills the width of the frame and leaves the height smaller. If Facebook gives no dimensions, read them with `ffprobe` first. Never assume a size from the names `sd` and `hd`: one tested Reel's `hd` was 480p.
+
+1. Keep formats where `size <= requested x 1.15`.
 2. Choose the size closest to the request.
 3. If nothing qualifies, use the smallest size available.
 4. Within that size, choose by this order:
@@ -113,7 +124,7 @@ Each retry starts again from reading formats, because a 403 needs a fresh set of
 
 - All three worked over IPv4 when tested separately. `web_embedded` only works for videos that allow embedding.
 - If all three fail, stop sending YouTube requests for the rest of the batch and suggest trying again later. A blocked address can stay blocked for 20 minutes or more, and further requests may prolong it.
-- If YouTube offers only its basic 360p file (format `18`) when more was requested, that counts as a failed attempt. It is never saved, because nothing in that response shows whether the audio is a dub.
+- If YouTube offers only its basic 360p file (format `18`), that counts as a failed attempt. That file is never used, because nothing in the response shows whether its audio is a dub. If other formats have both video and sound, it is simply left out. This matters for old videos, where it is as large as the best proper version.
 - Facebook retries network errors only. A login or "not available" response fails immediately.
 - Cookies are never used unless requested on the command line.
 
@@ -145,6 +156,7 @@ The technical cause of any failure is shown with `--verbose`, with links redacte
 | Any connection error (by type) | Connection | Check the internet connection and proxy settings |
 | Untrusted certificate (by type) | Connection | Check the computer's clock and anything that inspects connections |
 | Invalid proxy setting (checked first) | Settings | Which variables to check, without quoting them |
+| Not enough free space (checked first) | Disk | How much is needed and free, and to choose a lower quality or another folder |
 | `No video formats found` | Nothing to download | No downloadable video was found |
 | `No suitable extractor` | Unsupported link | Which link forms are accepted |
 

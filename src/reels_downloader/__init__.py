@@ -1,4 +1,4 @@
-"""Download Facebook Reels and YouTube Shorts as MP4 files."""
+"""Download YouTube videos, YouTube Shorts and Facebook Reels as MP4 files."""
 
 from importlib.metadata import PackageNotFoundError, version
 

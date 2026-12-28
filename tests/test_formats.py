@@ -1,6 +1,6 @@
 import pytest
 
-from reels_downloader.formats import needs_probe, select
+from reels_downloader.formats import frame_size, needs_probe, select, short_side
 from reels_downloader.models import MediaInfo
 
 # What ffprobe reports for Facebook's unlabelled files in the captured lists.
@@ -27,6 +27,43 @@ def test_youtube_sample(load_formats, quality, size, video_id):
     assert (chosen.width, chosen.height) == size
     assert chosen.video["format_id"] == video_id
     assert (chosen.codec, chosen.language) == ("H.264", "en-US")
+
+
+@pytest.mark.parametrize(
+    ("quality", "size", "video_id"),
+    [(480, (854, 364), "135"), (720, (1280, 546), "136"), (1080, (1920, 818), "137")],
+)
+def test_wide_film_gives_the_size_youtube_uses_that_name_for(load_formats, quality, size, video_id):
+    chosen = select(load_formats("youtube_wide"), quality, measure=frame_size)
+    assert (chosen.width, chosen.height) == size
+    assert (chosen.video["format_id"], chosen.codec) == (video_id, "H.264")
+    assert chosen.quality == quality
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "size"),
+    [
+        (1920, 1080, 1080),
+        (854, 480, 480),
+        (426, 240, 240),
+        (426, 182, 240),
+        (1280, 534, 720),
+        (1440, 1080, 1080),
+        (320, 240, 240),
+        (1080, 1080, 1080),
+        (1080, 1920, 1080),
+        (480, 854, 480),
+        (608, 1080, 608),
+        (864, 1920, 1080),
+    ],
+)
+def test_frame_size_matches_the_names_youtube_uses(width, height, size):
+    assert frame_size(width, height) == size
+
+
+def test_size_is_the_short_side_unless_told_otherwise():
+    formats = [fmt("tall", 720, 1600), fmt("small", 540, 1200), track("a")]
+    assert select(formats, 720).quality == short_side(720, 1600) == 720
 
 
 def test_youtube_ignores_volume_compressed_audio(load_formats):

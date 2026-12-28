@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import socket
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
@@ -24,6 +25,7 @@ from .models import (
     Status,
     VideoLink,
     connection_problem,
+    readable_size,
 )
 from .proxy import check_proxy
 
@@ -44,6 +46,8 @@ _MEDIA_SITES = {
     Platform.YOUTUBE: "https://www.googlevideo.com",
     Platform.FACEBOOK: "https://www.fbcdn.net",
 }
+# YouTube names sizes after a 16:9 frame. Facebook has no such names (decision 32).
+_MEASURES = {Platform.YOUTUBE: formats.frame_size, Platform.FACEBOOK: formats.short_side}
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 _DOWNLOAD_RETRIES = 3
 
@@ -157,13 +161,38 @@ def _probe_unknown(available: list[formats.Format]) -> dict[str, Any]:
     return probed
 
 
-def _is_limited(link: VideoLink, selection: Selection, quality: int) -> bool:
-    """YouTube sometimes offers only a 360p file whose language cannot be trusted."""
-    return (
-        link.platform is Platform.YOUTUBE
-        and selection.video["format_id"].split("-")[0] == _LIMITED_FORMAT
-        and selection.quality < quality
-    )
+def _without_limited(available: list[formats.Format]) -> list[formats.Format]:
+    """Drop YouTube's basic 360p file, whose language cannot be trusted (decision 33).
+
+    Raises ReelsError if it is the only source of video or sound, which happens when YouTube
+    limits a connection.
+    """
+    basic = [f for f in available if f["format_id"].split("-")[0] == _LIMITED_FORMAT]
+    others = [f for f in available if f not in basic]
+    for kind in ("vcodec", "acodec"):
+        if any(_has(f, kind) for f in basic) and not any(_has(f, kind) for f in others):
+            raise ReelsError(
+                "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
+            )
+    return others
+
+
+def _has(fmt: formats.Format, kind: str) -> bool:
+    return fmt.get(kind) not in (None, "none")
+
+
+def _check_space(folder: Path, selection: Selection) -> None:
+    """Refuse a download that would fill the disk. Regular videos can be tens of gigabytes."""
+    if selection.expected_size is None:
+        return
+    # Separate tracks are merged into a new file before they are removed.
+    needed = selection.expected_size * (2 if selection.audio else 1)
+    free = shutil.disk_usage(folder).free
+    if needed > free:
+        raise ReelsError(
+            f"This video needs about {readable_size(needed)} while it is being saved, but only "
+            f"{readable_size(free)} is free. Choose a lower quality or another folder."
+        )
 
 
 def _check_video(link: VideoLink, info: dict[str, Any]) -> None:
@@ -197,16 +226,17 @@ def download(
     def choose(context: dict[str, Any]) -> Iterator[dict[str, Any]]:
         nonlocal chosen
         available = list(context["formats"])
-        chosen = formats.select(available, quality, _probe_unknown(available))
+        if link.platform is Platform.YOUTUBE:
+            available = _without_limited(available)
+        measure = _MEASURES[link.platform]
+        chosen = formats.select(available, quality, _probe_unknown(available), measure)
         if chosen is None:
             return
-        if _is_limited(link, chosen, quality):
-            raise ReelsError(
-                "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
-            )
         target = folder / file_name(link, chosen.quality)
         if not overwrite and target.exists():
             raise _AlreadySaved(target)
+        if not dry_run:
+            _check_space(folder, chosen)
         yield chosen.as_format()
 
     def check(info: dict[str, Any], *, incomplete: bool = False) -> None:
@@ -266,6 +296,7 @@ def download(
                 str(link),
                 folder / file_name(link, chosen.quality),
                 selection=chosen,
+                size=chosen.expected_size,
             )
 
         folder.mkdir(parents=True, exist_ok=True)

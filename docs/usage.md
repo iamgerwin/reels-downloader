@@ -6,19 +6,21 @@ To install or update the app, see the [README](../README.md#install).
 
 | Site | Links |
 | --- | --- |
-| YouTube | `youtube.com/shorts/ID`, `youtu.be/ID` |
+| YouTube videos | `youtube.com/watch?v=ID`, `youtu.be/ID` |
+| YouTube Shorts | `youtube.com/shorts/ID` |
+| YouTube streams that have ended | `youtube.com/live/ID` |
 | Facebook | `facebook.com/reel/ID`, `facebook.com/watch/?v=ID` |
 | Facebook share links | `facebook.com/share/r/CODE`, `facebook.com/share/v/CODE` |
 | Best effort | `fb.watch/CODE`, which often leads to a login page |
 
-Mobile links and extra tracking parameters are fine. Profiles, playlists, channels and other sites are rejected.
+Mobile links and extra tracking parameters are fine. If a YouTube link also names a playlist, only the one video is downloaded. Profiles, channels, links to a playlist alone, and other sites are rejected.
 
 ## Quality
 
-Quality refers to the **short side** of the video, so a portrait 720p video is 720x1280.
+Quality refers to the **short side** of the video, so a portrait 720p video is 720x1280 and a landscape one is 1280x720. Wide films on YouTube keep the full width and are less high, so 720p can be 1280x546. This is the same version that YouTube calls 720p.
 
 - If the requested size does not exist, the closest suitable one is saved and the app tells you. This is common on Facebook. For example, asking for 480p may give you 540p or 360p.
-- Videos are never enlarged.
+- Videos are never enlarged. Old YouTube videos may only exist in 240p or 360p.
 - H.264 is preferred because it plays almost everywhere. Facebook's 1080p, and the 540p you may get when asking for 480p, usually come only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
 
 ## Files
@@ -29,11 +31,13 @@ Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was act
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
 - If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
+- Regular videos can be very large. A 10-hour video can take about 8 GB at 720p and 30 GB at 1080p. `--dry-run` shows the expected size if the site gives it.
+- Before a download, the app checks that it fits on the disk. YouTube videos need about twice their size for a moment, because video and sound arrive separately and are then merged into a new file.
 - During a download, a hidden `.reels-dl-...` folder holds the partial files. It is removed afterwards. If the computer loses power or the app is force-killed, you can delete that folder yourself.
 
 ## Audio
 
-Shorts can have many automatically dubbed tracks. The app picks the one YouTube marks as original. If none is marked, it saves the best match and adds a note. Some Reels have no sound at all, which is also noted.
+YouTube videos and Shorts can have many automatically dubbed tracks. The app picks the one YouTube marks as original. If none is marked, it saves the best match and adds a note. Some Reels have no sound at all, which is also noted.
 
 ## Many links
 
@@ -66,7 +70,8 @@ Special characters in a proxy password must be encoded. For example, write `/` a
 
 - If YouTube blocks the connection (HTTP 403), the app reports it but does not try again by itself.
 - Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
-- Videos are downloaded one at a time.
+- Videos are downloaded one at a time, and playlists and channels are not supported.
+- The largest size is 1080p, even if YouTube offers more.
 - Only the download itself continues after a break. If the connection fails while opening a Facebook page, run the command again.
 - Share links do not work through SOCKS proxies.
 - `fb.watch` links often lead to a login page. The full link works better.
@@ -85,6 +90,7 @@ Start with `reels-dl --doctor`, which shows what is installed and what is missin
 | `The proxy setting is not a valid address` | Check `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`. See [Proxies](#proxies) for passwords with special characters. |
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, [update the app](../README.md#update). |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
+| `This video needs about ... but only ... is free` | Choose a lower quality with `-q`, or a folder on another disk with `-o`. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |
 | `Node.js 22+ or Deno 2.3+ is required` | Install either one. Bun does not work. |
 | `This video is age-restricted`, `Private video` | These need a login, which is not supported yet. |

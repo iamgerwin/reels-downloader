@@ -2,9 +2,47 @@
 
 Tested on 2026-12-28 with `yt-dlp` 2026.12.12, Node 26.15.1, Playwright 1.66.1 and a current ffmpeg build. Nothing was signed in.
 
-Testing had two rounds. Round 1 used one video per site to choose an approach. Round 2 used more videos and failure cases to challenge the design, and changed it in several places.
+Testing had two rounds before the first release. Round 1 used one video per site to choose an approach. Round 2 used more videos and failure cases to challenge the design, and changed it in several places. Round 3 looked at regular YouTube videos for 0.1.0.
 
 **Limits:** one network and one day. The results show the approach works; they are not a long-term success rate. Findings from real use after the release are in the [retrospective](retrospective.md).
+
+# Round 3: regular YouTube videos
+
+Tested on 2026-12-28 with version 0.0.2, by reading the formats of 12 public videos and one live stream. `youtu.be` links were already accepted, so the selection rules could be tried as they were.
+
+| Kind of video | Result with 0.0.2 |
+| --- | --- |
+| 16:9, also with 60 fps or HDR | Correct |
+| 25 audio languages | Correct, original language |
+| Finished live stream | Correct |
+| Stream that is live now | Refused with a clear message, as intended |
+| Wide film, 2.35:1 or 2.40:1 (2 tested) | **Wrong size** |
+| Old video, 240p or less (3 tested) | **Refused** |
+| 10 hours long | Correct, but 1080p is about **30 GB** |
+
+### Wide films get the wrong size
+
+The short side is a poor measure for them. YouTube fits every video into a 16:9 frame and names it after that frame, so its 720p version of a 2.35:1 film is 1280x546.
+
+| Requested | YouTube's version | 0.0.2 chose |
+| --- | --- | --- |
+| 480 | 854x364 | 1280x546, its 720p |
+| 720 | 1280x546 | 1920x818, its 1080p |
+| 1080 | 1920x818, H.264 | 2048x872, VP9 |
+
+Working the frame out from the width and height gave YouTube's own label for 155 of 159 formats. The four others are unusual extra sizes, such as 384x288. YouTube's label itself is not a safe basis, because HLS formats have none.
+
+### Old videos are taken for a blocked connection
+
+YouTube's basic file (format `18`) is refused because its audio may be a dub, and nothing in the response says so. For old videos it is as large as the best proper version and has a higher bitrate, so it was selected and then refused. The proper video and audio tracks were there all along.
+
+### Long videos can be very large
+
+The 10-hour video takes about 8 GB at 720p and 30 GB at 1080p, including sound. Video and audio are merged into a new file, so the disk needs that space twice for a moment. Shorts are too small for this to matter.
+
+### Result with 0.1.0
+
+Both samples from the earlier rounds give the same files as 0.0.2. The 2005 video, a 2.35:1 film and a video with 25 audio languages were downloaded; the first two were also decoded without errors. The other sizes, the finished stream and the 10-hour video were only previewed. The 10-hour video at 1080p was refused, because it needed 60.6 GB.
 
 # Round 2: challenging the design
 

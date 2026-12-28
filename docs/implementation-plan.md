@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Phase 2 is next. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Regular YouTube videos were added in 0.1.0. Phase 2 is next. Each phase ends in a usable, tested state.
 
 ## Before Phase 1 (done)
 
@@ -39,6 +39,33 @@ The reasons are in the [retrospective](retrospective.md), under the first real u
 - [x] Connection problems are explained without technical text, which `--verbose` still shows
 - [x] Each retry is announced, also without `--verbose`
 - [x] An invalid proxy setting is refused without showing any of it
+
+## 0.1.0: Regular YouTube videos (done 2026-12-28)
+
+**Goal:** a `youtube.com/watch?v=ID` link works as well as a Shorts link.
+
+The engine can already download these videos, but its rules were made for Shorts. [Round 3 of the research](research.md#round-3-regular-youtube-videos) shows what had to change.
+
+| Step | Change |
+| --- | --- |
+| 1. Links | Accept `watch?v=ID` and `live/ID`. Take only that video, even if the link names a playlist |
+| 2. Quality | Measure YouTube videos the way YouTube does, so that wide films get the size that was asked for |
+| 3. Old videos | Stop mistaking a low-resolution video for a blocked connection |
+| 4. Large files | Show the expected size in the preview, and refuse a download that cannot fit on the disk |
+| 5. Docs and release | Describe regular videos everywhere, and set the version to 0.1.0 |
+
+**Not included:** whole playlists and channels, sizes above 1080p, audio-only files, subtitles, embed links, and anything that needs a login. Facebook keeps its current rules.
+
+**Done when**
+
+- [x] A `watch?v=ID` link, a `youtu.be` link and a Shorts link to the same video in one command produce one file
+- [x] A link with a playlist downloads one video, and a link with only a playlist is refused
+- [x] A 2.35:1 film gives YouTube's own 480p, 720p and 1080p versions
+- [x] A video from 2005 that only exists in 240p is saved
+- [x] A response with only the basic 360p file is still refused
+- [x] A dubbed regular video is saved with its original audio
+- [x] A download that cannot fit is refused before it starts
+- [x] The sample Reel and Short give the same files as 0.0.2
 
 ## Phase 2: Reliability
 
@@ -93,5 +120,6 @@ Live tests can fail because of site changes or blocked CI addresses, so they mus
 | Connection breaks during a download | Medium | Resume up to 3 times, then explain and leave no partial file |
 | Facebook page structure changes | Medium | Update `yt-dlp`; clear error message |
 | Wrong quality or language saved unnoticed | Medium without checks | Verify every file before giving it its final name |
+| A very long video fills the disk | Medium with regular videos | Compare the expected size with the free space first |
 | Account banned when using cookies | Low by default | Off unless requested; recommend a secondary account |
 | Terms or copyright violation | Depends on use | Clear notice; no bypassing of DRM or access controls |

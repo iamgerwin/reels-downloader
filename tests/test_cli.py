@@ -13,7 +13,8 @@ REEL_LINK = links.parse_link(REEL)
 
 
 def selection(width=720, height=1280, codec="H.264", has_audio=True, language=None):
-    return Selection({"format_id": "x"}, None, width, height, codec, has_audio, language)
+    size = min(width, height)
+    return Selection({"format_id": "x"}, None, width, height, size, codec, has_audio, language)
 
 
 @pytest.fixture
@@ -171,7 +172,7 @@ def test_stop_request_exits_normally_and_restores_the_handler():
 
 
 def test_unconfirmed_language_is_mentioned():
-    chosen = Selection({"format_id": "x"}, None, 720, 1280, "H.264", True, "ar", False)
+    chosen = Selection({"format_id": "x"}, None, 720, 1280, 720, "H.264", True, "ar", False)
     text = cli._describe(Result(Status.SAVED, "x", selection=chosen), 720)
     assert "could not confirm" in text
 
@@ -189,3 +190,17 @@ def test_notes_explain_surprises():
 def test_file_skipped_without_asking_the_site_shows_its_size():
     text = cli._describe(Result(Status.SKIPPED, "x", "a.mp4", size=58_600_000), 720)
     assert text == "  skipped: a.mp4\n  58.6 MB"
+
+
+@pytest.mark.parametrize(
+    ("status", "size", "shown"),
+    [
+        (Status.PLANNED, 89_800_000, "about 89.8 MB"),
+        (Status.PLANNED, 29_708_000_000, "about 29.7 GB"),
+        (Status.SAVED, 89_800_000, "H.264, 89.8 MB"),
+        (Status.PLANNED, None, "720x1280, H.264"),
+    ],
+)
+def test_sizes_are_readable_and_marked_as_estimates(status, size, shown):
+    text = cli._describe(Result(status, "x", "a.mp4", selection(), size), 720)
+    assert text.endswith(shown)
