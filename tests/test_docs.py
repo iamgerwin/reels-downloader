@@ -30,6 +30,7 @@ def test_version_is_the_same_everywhere():
 
 def test_readme_gives_the_same_commands_as_the_app():
     install = UPDATE_COMMAND.replace(" --upgrade", "")
+    assert install != UPDATE_COMMAND  # without --upgrade, an old yt-dlp can stay
     assert {install, UPDATE_COMMAND} <= set(read("README.md").splitlines())
 
 

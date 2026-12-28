@@ -7,24 +7,32 @@
 Download YouTube videos, YouTube Shorts and Facebook Reels as MP4 files from the command line. Public videos need no login.
 
 ```console
-$ reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.com/reel/1006644072202382"
-[1/2] youtube 5DKndqOJ0c4
+$ reels-dl "https://www.youtube.com/watch?v=jNQXAC9IVRw" \
+    "https://www.youtube.com/shorts/5DKndqOJ0c4" \
+    "https://www.facebook.com/reel/1006644072202382"
+[1/3] youtube jNQXAC9IVRw
+  saved: downloads/youtube_jNQXAC9IVRw_240p.mp4
+  320x240, H.264, 0.7 MB
+  note: 720p is not available, so this is 240p
+[2/3] youtube 5DKndqOJ0c4
   saved: downloads/youtube_5DKndqOJ0c4_720p.mp4
   720x1280, H.264, audio en-US, 10.6 MB
-[2/2] facebook 1006644072202382
+[3/3] facebook 1006644072202382
   saved: downloads/facebook_1006644072202382_720p.mp4
   720x1280, H.264, 42.4 MB
 
-2 saved
+3 saved
 ```
 
 - **YouTube videos and Shorts, and Facebook Reels**, several links at once
-- **480p, 720p or 1080p**, with 720p as the default
+- **480p, 720p or 1080p**, with 720p as the default, or the closest suitable size if that does not exist
+- **H.264 if it exists in that size**, because it plays almost everywhere
 - **Original audio**, not an automatic dub
 - **One link, one video**, even if a YouTube link also names a playlist
 - **Checked files:** size, audio and duration are verified before a file is saved
 - **Safe to repeat:** videos already saved at the quality you ask for are skipped, even offline
 - **Handles short breaks:** an interrupted download continues where it stopped
+- **Clear messages:** the app says whether your connection, the site or the disk is the problem
 
 > This is an early release. See the [limitations](docs/usage.md#limitations) and the [plan](docs/implementation-plan.md) for what comes next.
 
@@ -46,7 +54,7 @@ reels-dl --doctor
 
 The last command checks that everything is ready. The app has only been tested on Linux. On macOS, `brew install ffmpeg` provides ffmpeg.
 
-To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.1.0`. To move to a newer one later, see [Update](#update).
+To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.1.1`. To move to a newer one later, see [Update](#update).
 
 ## Use
 
@@ -59,7 +67,14 @@ reels-dl --dry-run "URL"                    # preview, with the expected size if
 
 Keep links in quotes, because some contain characters your shell treats specially.
 
-Long YouTube videos can take several gigabytes, so preview them first. A download that cannot fit on the disk is refused before it starts.
+| Site | Links that work |
+| --- | --- |
+| YouTube | `youtube.com/watch?v=ID`, `youtu.be/ID`, `youtube.com/shorts/ID`, and `youtube.com/live/ID` for streams that have ended |
+| Facebook | `facebook.com/reel/ID`, `facebook.com/watch/?v=ID`, and share links such as `facebook.com/share/r/CODE` |
+
+Files are named after the site, the video ID and the quality that was saved, such as `youtube_5DKndqOJ0c4_720p.mp4`.
+
+Long YouTube videos can take several gigabytes, so preview them first. If the site gives the size, a download that cannot fit on the disk is refused before it starts.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
@@ -67,11 +82,11 @@ Long YouTube videos can take several gigabytes, so preview them first. A downloa
 | `-o`, `--output` | `./downloads` | Destination folder |
 | `--overwrite` | off | Replace files that already exist instead of skipping them |
 | `--dry-run` | off | Show what would be saved, and the expected size if known |
-| `--doctor` | off | Check what the app needs to run |
+| `--doctor` | off | Check what the app needs to run, and whether `yt-dlp` is old |
 | `-v`, `--verbose` | off | Show detailed logs |
 | `--version` | | Show the version |
 
-The [user guide](docs/usage.md) covers supported links, how quality is chosen, use in scripts, proxies, limitations and troubleshooting.
+The [user guide](docs/usage.md) covers how quality is chosen, use in scripts, proxies, limitations and troubleshooting.
 
 ## Update
 

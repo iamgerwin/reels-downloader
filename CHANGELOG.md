@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
+Three small fixes. The videos you get are the same as with 0.1.0.
+
 ### Fixed
 
 - Say so when the connection is lost while a Facebook video is being checked. Before, the app could quietly save an AV1 file instead of H.264, or claim that no video was found.
@@ -82,7 +86,8 @@ First release: the `reels-dl` command downloads public Facebook Reels and YouTub
 - `fb.watch` links often lead to a login page. The full link works better.
 - Tested on Linux only.
 
-[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/iamgerwin/reels-downloader/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/iamgerwin/reels-downloader/releases/tag/v0.0.1

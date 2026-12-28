@@ -120,7 +120,8 @@ def test_proxy_that_hangs_up_is_a_lost_connection(monkeypatch, reads_first):
     [
         (-5, "[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed", (True, True)),
         (INVALID, "[tls @ 0x1] error:0A000126:SSL routines::unexpected eof", (True, False)),
-        (INVALID, "[mov,mp4 @ 0x1] no moov\nhttps://x/certificate.mp4: Invalid", (False, False)),
+        (-5, "[tcp @ 0x1] Failed\nhttps://x/certificate.mp4: Input/output error", (True, False)),
+        (INVALID, "[mov,mp4 @ 0x1] no moov\nhttps://x/v.mp4: Invalid data", (False, False)),
         (NOT_BUILT_IN, "https://x/v.mp4: Protocol not found", (False, False)),
     ],
 )
@@ -135,10 +136,12 @@ def test_other_builds_of_ffprobe(monkeypatch, code, message, expected):
     assert (lost, getattr(caught.value, "untrusted", False)) == expected
 
 
-def test_broken_local_file_is_not_a_connection_problem(tmp_path):
-    (tmp_path / "broken.mp4").write_bytes(b"")
+def test_disk_error_is_not_a_connection_problem(tmp_path, monkeypatch):
+    output = '{"error": {"code": -5, "string": "Input/output error"}}'
+    done = subprocess.CompletedProcess([], 1, stdout=output, stderr="")
+    monkeypatch.setattr(media.subprocess, "run", lambda *_, **__: done)
     with pytest.raises(ReelsError) as caught:
-        media.probe(tmp_path / "broken.mp4")
+        media.probe(tmp_path / "video.mp4")
     assert not isinstance(caught.value, media.ConnectionLost)
 
 
