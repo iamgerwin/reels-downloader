@@ -12,10 +12,20 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from yt_dlp import YoutubeDL
+from yt_dlp.networking.exceptions import CertificateVerifyError, TransportError
 from yt_dlp.utils import YoutubeDLError
 
 from . import formats, media
-from .models import Platform, ReelsError, Result, Selection, Status, VideoLink
+from .models import (
+    Platform,
+    ReelsError,
+    Result,
+    Selection,
+    Status,
+    VideoLink,
+    connection_problem,
+)
+from .proxy import check_proxy
 
 Progress = Callable[[int, int | None], None]
 Log = Callable[[str], None]
@@ -27,11 +37,19 @@ os.environ["YTDLP_NO_PLUGINS"] = "1"
 _EXTRACTORS = ["youtube", "facebook", "facebook:reel"]
 # What yt-dlp says when it found nothing to download. The reason is only in its warnings.
 _NOTHING_FOUND = ("Requested format is not available", "No video formats found")
+# What yt-dlp says when a download keeps breaking. This is the only trace of the reason.
+_DOWNLOAD_BROKE = "[download] Got error"
+# Pages and media files come from different hosts, and NO_PROXY may cover only one of them.
+_MEDIA_SITES = {
+    Platform.YOUTUBE: "https://www.googlevideo.com",
+    Platform.FACEBOOK: "https://www.fbcdn.net",
+}
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
+_DOWNLOAD_RETRIES = 3
 
 
 class _AlreadySaved(Exception):
-    """Stops yt-dlp once the selected quality turns out to be on disk."""
+    """Stops early because the right file is already on disk."""
 
     def __init__(self, path: Path) -> None:
         super().__init__(path)
@@ -91,13 +109,24 @@ def has_ipv4() -> bool:
     return True
 
 
-def file_name(link: VideoLink, selection: Selection) -> str:
-    return f"{link.platform}_{link.id}_{selection.quality}p.mp4"
+def file_name(link: VideoLink, quality: int) -> str:
+    return f"{link.platform}_{link.id}_{quality}p.mp4"
+
+
+def _is_connection_problem(text: str, cause: object) -> bool:
+    if isinstance(cause, TransportError):
+        return True
+    # The site did answer if there is an HTTP status, so its own message says more.
+    return _DOWNLOAD_BROKE in text and "HTTP Error" not in text
 
 
 def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     """Turn a yt-dlp failure into one short message."""
     text = redact(str(error))
+    cause = (getattr(error, "exc_info", None) or (None, None))[1]
+    if _is_connection_problem(text, cause):
+        untrusted = isinstance(cause, CertificateVerifyError)
+        return connection_problem(link.platform, untrusted=untrusted)
     nothing_found = any(phrase in text for phrase in _NOTHING_FOUND)
     causes = [text, *messages] if nothing_found else [text]
     if any("HTTP Error 403" in cause for cause in causes):
@@ -158,6 +187,7 @@ def download(
     overwrite: bool = False,
     dry_run: bool = False,
     progress: Progress | None = None,
+    notify: Log | None = None,
     log: Log | None = None,
 ) -> Result:
     """Download one video. Raises ReelsError if it cannot be saved correctly."""
@@ -174,7 +204,7 @@ def download(
             raise ReelsError(
                 "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
             )
-        target = folder / file_name(link, chosen)
+        target = folder / file_name(link, chosen.quality)
         if not overwrite and target.exists():
             raise _AlreadySaved(target)
         yield chosen.as_format()
@@ -187,6 +217,12 @@ def download(
             total = status.get("total_bytes") or status.get("total_bytes_estimate")
             progress(status.get("downloaded_bytes") or 0, int(total) if total else None)
 
+    def wait(n: int) -> int:
+        """Seconds until a broken download resumes: 1, 2, then 4. yt-dlp passes n by name."""
+        if notify:
+            notify(f"The download was interrupted. Trying again ({n + 1}/{_DOWNLOAD_RETRIES})...")
+        return 2**n
+
     options: dict[str, Any] = {
         "logger": logger,
         "noprogress": True,
@@ -194,6 +230,13 @@ def download(
         "allowed_extractors": _EXTRACTORS,
         "js_runtimes": {name: {} for name in runtimes},
         "noplaylist": True,
+        # yt-dlp's command retries broken downloads, but its library does not unless told to.
+        # Refused requests (HTTP 403) are not repeated.
+        "retries": _DOWNLOAD_RETRIES,
+        "retry_sleep_functions": {"http": wait},
+        # A missing piece of a segmented video would otherwise be left out without an error, and
+        # the gap keeps its timing, so the duration check cannot notice it.
+        "skip_unavailable_fragments": False,
         "match_filter": check,
         "format": choose,
         "merge_output_format": "mp4",
@@ -205,13 +248,24 @@ def download(
         options["source_address"] = "0.0.0.0"  # nosec B104
 
     try:
+        # The requested quality is always the first choice, so if it is already here there is
+        # nothing to ask the site. Other sizes are only known after reading the formats.
+        requested = folder / file_name(link, quality)
+        if not overwrite and requested.exists():
+            raise _AlreadySaved(requested)
+
+        for site in (link.url, _MEDIA_SITES[link.platform]):
+            check_proxy(site)
         if dry_run:
             with YoutubeDL(options) as ydl:
                 ydl.extract_info(link.url, download=False)
             if chosen is None:
                 raise ReelsError("No downloadable video was found.")
             return Result(
-                Status.PLANNED, str(link), folder / file_name(link, chosen), selection=chosen
+                Status.PLANNED,
+                str(link),
+                folder / file_name(link, chosen.quality),
+                selection=chosen,
             )
 
         folder.mkdir(parents=True, exist_ok=True)
@@ -224,7 +278,7 @@ def download(
             if chosen is None or not finished.is_file():
                 raise ReelsError("No downloadable video was found.")
             media.verify(finished, chosen, info.get("duration"))
-            target = folder / file_name(link, chosen)
+            target = folder / file_name(link, chosen.quality)
             finished.replace(target)
         return Result(Status.SAVED, str(link), target, chosen, target.stat().st_size)
     except _AlreadySaved as found:

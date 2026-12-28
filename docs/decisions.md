@@ -2,7 +2,7 @@
 
 Add new entries at the end. When a decision changes, mark it **Superseded** and link its replacement.
 
-Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing. Decisions 20-25 were made while building and reviewing Phase 1.
+Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that approval and the second round of testing. Decisions 20-25 were made while building and reviewing Phase 1. Decisions 27-30 come from the [first retrospective](retrospective.md#2026-12-28-first-real-use-of-001), and 31 from the [review of 0.0.2](retrospective.md#2026-12-28-review-of-002).
 
 | # | Decision | Reason | Status |
 | --- | --- | --- | --- |
@@ -32,6 +32,11 @@ Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that appro
 | 24 | Never connect directly when a proxy is configured | A direct request would reveal the address the proxy hides | Accepted |
 | 25 | Refuse live streams | They download without end, and an interrupted one looks complete | Accepted |
 | 26 | Start at version 0.0.1, with tags such as `v0.0.1` | Early release; matches the tag style of the owner's other projects | Accepted |
+| 27 | Skip a saved file of the requested quality without contacting the site | Asking first made finished files fail when a site was unreachable, and used up YouTube requests | Accepted |
+| 28 | Recognise connection problems by error type, not text | The text varies by cause and network library, and is unreadable for users | Accepted |
+| 29 | Resume a broken download up to 3 times | `yt-dlp` does not retry by default when used as a library, so one short break lost the whole video | Accepted |
+| 30 | Fail if any piece of a segmented video is missing | `yt-dlp` leaves it out by default, and no later check can notice the gap | Accepted |
+| 31 | Refuse an invalid proxy setting before contacting a site | Later errors could show part of the password, or blame the link | Accepted |
 
 ## Open questions
 

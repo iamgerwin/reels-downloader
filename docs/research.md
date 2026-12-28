@@ -4,7 +4,7 @@ Tested on 2026-12-28 with `yt-dlp` 2026.12.12, Node 26.15.1, Playwright 1.66.1 a
 
 Testing had two rounds. Round 1 used one video per site to choose an approach. Round 2 used more videos and failure cases to challenge the design, and changed it in several places.
 
-**Limits:** one network and one day. The results show the approach works; they are not a long-term success rate.
+**Limits:** one network and one day. The results show the approach works; they are not a long-term success rate. Findings from real use after the release are in the [retrospective](retrospective.md).
 
 # Round 2: challenging the design
 

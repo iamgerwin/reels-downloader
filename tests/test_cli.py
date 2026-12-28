@@ -9,6 +9,7 @@ from reels_downloader.models import ReelsError, Result, Selection, Status
 SHORT = "https://www.youtube.com/shorts/5DKndqOJ0c4"
 REEL = "https://www.facebook.com/reel/1006644072202382"
 SHARE = "https://www.facebook.com/share/v/AbC123xyz/"
+REEL_LINK = links.parse_link(REEL)
 
 
 def selection(width=720, height=1280, codec="H.264", has_audio=True, language=None):
@@ -58,6 +59,38 @@ def test_one_failure_does_not_stop_the_rest(calls, tmp_path, monkeypatch, capsys
     assert "1 saved, 2 failed" in captured.out
     assert "failed: refused" in captured.err
     assert "Unsupported link: https://vimeo.com/1" in captured.err
+
+
+@pytest.mark.parametrize("verbose", [True, False])
+def test_technical_cause_is_shown_only_with_verbose(calls, tmp_path, monkeypatch, capsys, verbose):
+    cause = OSError("Failed to resolve https://x.fbcdn.net/v.mp4?oh=SECRET")
+
+    def unreachable(*_, **__):
+        raise ReelsError("The connection failed.") from cause
+
+    monkeypatch.setattr(engine, "download", unreachable)
+    monkeypatch.setattr(cli, "resolve_link", lambda u: unreachable() if u == SHARE else REEL_LINK)
+    assert cli.main([SHARE, REEL, "-o", str(tmp_path), *(["-v"] if verbose else [])]) == 1
+    error = capsys.readouterr().err
+    assert error.count("failed: The connection failed.") == 2
+    assert error.count("cause: Failed to resolve https://x.fbcdn.net/") == (2 if verbose else 0)
+    assert "SECRET" not in error
+
+
+def test_retry_is_announced_without_verbose(calls, tmp_path, monkeypatch, capsys):
+    good = engine.download
+
+    def interrupted(*args, **extra):
+        extra["progress"](1, 4)
+        extra["notify"]("Trying again")
+        return good(*args, **extra)
+
+    monkeypatch.setattr(engine, "download", interrupted)
+    monkeypatch.setattr(cli.sys.stderr, "isatty", lambda: True, raising=False)
+    assert cli.main([REEL, "-o", str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "\r\033[K  Trying again\n" in captured.err  # on a line of its own
+    assert "Trying again" not in captured.out
 
 
 @pytest.mark.parametrize("arguments", [[], ["-q", "999", SHORT], ["--nope", SHORT]])
@@ -151,3 +184,8 @@ def test_notes_explain_surprises():
     assert "480p is not available, so this is 540p" in text
     assert "cannot open AV1" in text
     assert "no audio in the source" in text
+
+
+def test_file_skipped_without_asking_the_site_shows_its_size():
+    text = cli._describe(Result(Status.SKIPPED, "x", "a.mp4", size=58_600_000), 720)
+    assert text == "  skipped: a.mp4\n  58.6 MB"

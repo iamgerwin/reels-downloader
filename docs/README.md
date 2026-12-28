@@ -11,6 +11,7 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 | [architecture.md](architecture.md) | Download flow, quality selection, retries, code layout |
 | [decisions.md](decisions.md) | Decision log |
 | [implementation-plan.md](implementation-plan.md) | Build phases, acceptance checks, risks |
+| [retrospective.md](retrospective.md) | Lessons from real use, open items, edge cases and assumptions |
 
 ## Summary
 
@@ -18,9 +19,13 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 - **Engine:** Python app using `yt-dlp` as a library, with `ffmpeg` to merge video and audio.
 - **Playwright:** not used for downloading. On YouTube the browser only receives a proprietary stream, not an MP4.
 - **Main risk:** YouTube changes often and can block a connection with HTTP 403. The app uses IPv4, retries carefully, and needs an easy way to update `yt-dlp`.
-- **Status:** Phase 1, the working downloader, is released as [0.0.1](../CHANGELOG.md). Phase 2 is next.
+- **Status:** Phase 1, the working downloader, is released, with fixes from its first real use in [0.0.2](../CHANGELOG.md). Phase 2 is next.
 
 Research date: 2026-12-28 (both rounds).
+
+## After a release, review or notable run
+
+Add an entry to [retrospective.md](retrospective.md): what went well, what went wrong and why, what to keep, and what to improve. Then move lasting rules to the decisions and architecture, and scheduled work to the plan.
 
 ## Making a release
 

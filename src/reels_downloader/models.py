@@ -28,6 +28,19 @@ class Platform(StrEnum):
         return "YouTube" if self is Platform.YOUTUBE else "Facebook"
 
 
+def connection_problem(platform: Platform, *, untrusted: bool = False) -> str:
+    """What to tell the user when a site could not be reached safely."""
+    if untrusted:
+        return (
+            f"The secure connection to {platform.label} could not be verified. Check the date and "
+            "time on this computer, and any proxy or security software that inspects connections."
+        )
+    return (
+        f"The connection to {platform.label} failed. Check your internet connection and any "
+        "proxy settings, then try again."
+    )
+
+
 @dataclass(frozen=True)
 class VideoLink:
     platform: Platform
@@ -107,3 +120,4 @@ class Result:
     selection: Selection | None = None
     size: int | None = None
     error: str | None = None
+    cause: str | None = None  # technical details, shown only with --verbose

@@ -1,10 +1,20 @@
 """Engine tests with a stand-in for yt-dlp and tiny real media files."""
 
+import http.server
 import shutil
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
+from yt_dlp import YoutubeDL
+from yt_dlp.networking.exceptions import (
+    CertificateVerifyError,
+    ProxyError,
+    SSLError,
+    TransportError,
+)
 from yt_dlp.utils import DownloadError
 
 from reels_downloader import engine
@@ -44,6 +54,7 @@ def fake(monkeypatch):
             self.duration = 2.0
             self.info = {}
             self.error = None
+            self.cause = None
             self.warnings = ()
             self.options = None
             self.downloads = 0
@@ -65,7 +76,7 @@ def fake(monkeypatch):
             for message in state.warnings:
                 self.options["logger"].warning(message)
             if state.error:
-                raise DownloadError(state.error)
+                raise DownloadError(state.error, (type(state.cause), state.cause, None))
             found = {"id": url.rsplit("/", 1)[1], "duration": state.duration, **state.info}
             self.options["match_filter"](found, incomplete=False)
             if not list(self.options["format"]({"formats": state.formats})):
@@ -101,6 +112,31 @@ def test_skips_then_overwrites(fake, tmp_path):
     assert fake.downloads == 1
     assert run(SHORT, tmp_path, overwrite=True).status is Status.SAVED
     assert fake.downloads == 2
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("quality", [480, 720, 1080])
+def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, quality, dry_run):
+    saved = tmp_path / f"youtube_5DKndqOJ0c4_{quality}p.mp4"
+    saved.write_bytes(b"12345")
+    fake.error = "ERROR: the site was contacted"
+    result = run(SHORT, tmp_path, quality, dry_run=dry_run)
+    assert (result.status, result.path, result.size) == (Status.SKIPPED, saved, 5)
+    assert fake.options is None
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("youtube_5DKndqOJ0c4_720p.mp4", {"overwrite": True}),
+        ("youtube_5DKndqOJ0c4_480p.mp4", {}),
+        ("youtube_5DKndqOJ0c4_720p.mp4", {"quality": 1080}),
+        ("facebook_5DKndqOJ0c4_720p.mp4", {}),
+    ],
+)
+def test_any_other_saved_file_does_not_count(fake, tmp_path, name, extra):
+    (tmp_path / name).touch()
+    assert run(SHORT, tmp_path, dry_run=True, **extra).status is Status.PLANNED
 
 
 @needs_ffmpeg
@@ -191,6 +227,31 @@ def test_only_the_requested_finished_video_is_accepted(fake, tmp_path, info, mes
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("link", [SHORT, REEL])
+def test_invalid_proxy_stops_only_what_needs_the_site(fake, tmp_path, monkeypatch, link):
+    monkeypatch.setenv("HTTPS_PROXY", "http://me:SECRET/x@proxy:1")
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        run(link, tmp_path)
+    assert fake.options is None
+    (tmp_path / engine.file_name(link, 720)).touch()
+    assert run(link, tmp_path).status is Status.SKIPPED
+
+
+@pytest.mark.parametrize(
+    ("link", "page", "media"),
+    [(SHORT, "youtube.com", "googlevideo.com"), (REEL, "facebook.com", "fbcdn.net")],
+)
+def test_invalid_proxy_matters_unless_page_and_media_bypass_it(
+    fake, tmp_path, monkeypatch, link, page, media
+):
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy:port")
+    monkeypatch.setenv("NO_PROXY", page)
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        run(link, tmp_path)
+    monkeypatch.setenv("NO_PROXY", f"{page},{media}")
+    assert run(link, tmp_path, dry_run=True).status is Status.PLANNED
+
+
 def test_unrelated_403_warning_does_not_hide_the_real_reason(fake, tmp_path):
     fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
     fake.error = "ERROR: [youtube] x: Private video"
@@ -209,6 +270,151 @@ def test_hidden_403_is_explained(fake, tmp_path):
     fake.error = "ERROR: [youtube] x: Requested format is not available"
     with pytest.raises(ReelsError, match="YouTube refused"):
         run(SHORT, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("cause", "shown"),
+    [
+        (TransportError("Failed to resolve"), r"^The connection to Facebook failed\. Check"),
+        (ProxyError("Unable to connect to proxy"), r"^The connection to Facebook failed\. Check"),
+        (SSLError("EOF occurred"), r"^The connection to Facebook failed\. Check"),
+        (CertificateVerifyError("self-signed"), r"^The secure connection to Facebook could not"),
+    ],
+)
+def test_connection_problems_are_explained(fake, tmp_path, cause, shown):
+    fake.cause = cause
+    fake.error = f"ERROR: [facebook] 1: Unable to download webpage: {cause} (caused by {cause!r})"
+    with pytest.raises(ReelsError, match=shown) as caught:
+        run(REEL, tmp_path)
+    assert str(cause) not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("1000 bytes read, 5 more expected", r"^The connection to Facebook failed\. Check"),
+        ("HTTP Error 503: Service Unavailable", r"^Got error: HTTP Error 503: Service Unavail"),
+    ],
+)
+def test_download_that_keeps_breaking_is_explained(fake, tmp_path, raw, shown):
+    """yt-dlp keeps no cause here, only this text."""
+    fake.error = f"ERROR: \r[download] Got error: {raw}. Giving up after 3 retries"
+    with pytest.raises(ReelsError, match=shown):
+        run(REEL, tmp_path)
+
+
+@pytest.fixture
+def serve(monkeypatch):
+    """Run yt-dlp's real downloader against a local server instead of a site."""
+    running = []
+
+    def start(handler, path, **details):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        running.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        link = f"http://127.0.0.1:{server.server_port}/{path}"
+        video = {**VIDEO, "acodec": "mp4a.40.2", "ext": "mp4", "url": link, **details}
+        info = {"id": REEL.id, "title": "x", "extractor": "x", "formats": [video]}
+
+        class LocalYoutubeDL(YoutubeDL):
+            def extract_info(self, url, download):
+                return self.process_ie_result({**info, "duration": 2.0}, download=download)
+
+        monkeypatch.setattr(engine, "YoutubeDL", LocalYoutubeDL)
+
+    yield start
+    for server in running:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def unreliable(monkeypatch, serve, tmp_path):
+    """A server that hangs up halfway through what is left of the file."""
+    make_media(tmp_path / "source.mp4")
+    content = (tmp_path / "source.mp4").read_bytes()
+
+    class Record:
+        hang_ups = 1
+        starts = ()
+        waits = ()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            start = int(self.headers.get("Range", "bytes=0-")[6:].split("-")[0])
+            Record.starts += (start,)
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(content) - start))
+            self.send_header("Content-Range", f"bytes {start}-{len(content) - 1}/{len(content)}")
+            self.end_headers()
+            stop = len(content)
+            if len(Record.starts) <= Record.hang_ups:
+                stop = (start + stop) // 2
+            self.wfile.write(content[start:stop])
+
+        def log_message(self, *_):
+            pass
+
+    real_sleep = time.sleep
+
+    def record_wait(seconds):
+        if seconds < 1:  # Python's own short waits, such as for ffmpeg to finish
+            real_sleep(seconds)
+        else:
+            Record.waits += (seconds,)
+
+    monkeypatch.setattr("time.sleep", record_wait)
+    serve(Handler, "video.mp4", protocol="http")
+    return Record
+
+
+@needs_ffmpeg
+def test_broken_download_resumes_where_it_stopped(unreliable, tmp_path):
+    notices = []
+    assert run(REEL, tmp_path / "out", notify=notices.append).status is Status.SAVED
+    first, second = unreliable.starts
+    assert first == 0
+    assert second > 0
+    assert unreliable.waits == (1,)
+    assert notices == ["The download was interrupted. Trying again (1/3)..."]
+
+
+@needs_ffmpeg
+def test_download_that_never_recovers_fails_and_leaves_nothing(unreliable, tmp_path):
+    unreliable.hang_ups = 100
+    with pytest.raises(ReelsError, match="The connection to Facebook failed"):
+        run(REEL, tmp_path / "out")
+    assert len(unreliable.starts) == 4
+    assert unreliable.waits == (1, 2, 4)
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("complete", [True, False])
+def test_segmented_video_with_a_missing_piece_is_never_saved(serve, tmp_path, complete):
+    site = tmp_path / "site"
+    site.mkdir()
+    make_media(site / "source.mp4")
+    command = ["ffmpeg", "-v", "error", "-i", str(site / "source.mp4"), "-g", "5"]
+    command += ["-hls_time", "0.5", "-hls_list_size", "0", str(site / "video.m3u8")]
+    subprocess.run(command, check=True)
+    if not complete:
+        (site / "video1.ts").unlink()
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args):
+            super().__init__(*args, directory=str(site))
+
+        def log_message(self, *_):
+            pass
+
+    serve(Handler, "video.m3u8", protocol="m3u8_native")
+    if complete:
+        assert run(REEL, tmp_path / "out").status is Status.SAVED
+    else:
+        with pytest.raises(ReelsError, match="HTTP Error 404"):
+            run(REEL, tmp_path / "out")
+        assert list((tmp_path / "out").iterdir()) == []
 
 
 @pytest.mark.parametrize(

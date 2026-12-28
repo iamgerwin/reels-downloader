@@ -19,14 +19,16 @@ Quality refers to the **short side** of the video, so a portrait 720p video is 7
 
 - If the requested size does not exist, the closest suitable one is saved and the app tells you. This is common on Facebook. For example, asking for 480p may give you 540p or 360p.
 - Videos are never enlarged.
-- H.264 is preferred because it plays almost everywhere. Facebook 1080p usually comes only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
+- H.264 is preferred because it plays almost everywhere. Facebook's 1080p, and the 540p you may get when asking for 480p, usually come only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
 
 ## Files
 
 Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was actually saved. For example: `youtube_5DKndqOJ0c4_720p.mp4`.
 
-- A file that already exists is skipped. Use `--overwrite` to replace it.
+- If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Use `--overwrite` to download it again.
+- If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
+- If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
 - During a download, a hidden `.reels-dl-...` folder holds the partial files. It is removed afterwards. If the computer loses power or the app is force-killed, you can delete that folder yourself.
 
 ## Audio
@@ -58,12 +60,17 @@ Results go to standard output. Errors and progress go to standard error.
 
 If `HTTPS_PROXY` is set, every request goes through it. HTTP proxies are supported. With a SOCKS proxy, use full video links, because share links do not work. Facebook videos may then also be saved as AV1 or VP9 instead of H.264.
 
+Special characters in a proxy password must be encoded. For example, write `/` as `%2F`, `#` as `%23`, `?` as `%3F` and `\` as `%5C`.
+
 ## Troubleshooting
 
-Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs. Signed media links are hidden in them.
+Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
 
 | Message | What to do |
 | --- | --- |
+| `The connection to YouTube failed` (or Facebook) | Check your internet connection and any proxy settings, then run the same command again. Files that are already saved are skipped. |
+| `The secure connection to YouTube could not be verified` (or Facebook) | Check the date and time on your computer. Some proxies and security software also cause this by inspecting connections. |
+| `The proxy setting is not a valid address` | Check `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`. See [Proxies](#proxies) for passwords with special characters. |
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, update the app. |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |

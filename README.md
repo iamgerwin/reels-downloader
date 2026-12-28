@@ -43,7 +43,7 @@ reels-dl --doctor
 
 The last command checks that everything is ready. The app has only been tested on Linux. On macOS, `brew install ffmpeg` provides ffmpeg.
 
-To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.1`.
+To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.2`.
 
 ## Use
 

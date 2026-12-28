@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-28
+
+Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-of-001) of 0.0.1. The known limitations of 0.0.1 still apply.
+
+### Changed
+
+- Skip a video straight away, without contacting the site, if the requested quality is already saved. Repeating a finished command now takes about a second and works offline. The skipped file is listed with its size only.
+- Explain connection problems in plain words. The technical cause is shown with `--verbose`.
+
+### Fixed
+
+- Videos that were already saved are no longer reported as failed when the site cannot be reached.
+- A download that loses its connection says so and continues where it stopped, up to three times. Before, one short break failed the video. In return, giving up on a server that stops answering now takes about 90 seconds instead of 20.
+- A segmented (HLS) video with a missing piece is reported as failed. Before, it could be saved with a gap and no warning.
+
+### Security
+
+- Refuse an invalid proxy setting before contacting a site, without quoting it. Before, an error could show the proxy password if it contained an unencoded `/`, `#`, `?` or `\`.
+
 ## [0.0.1] - 2026-12-28
 
 First release: the `reels-dl` command downloads public Facebook Reels and YouTube Shorts as MP4 files, without a login.
@@ -38,5 +57,6 @@ First release: the `reels-dl` command downloads public Facebook Reels and YouTub
 - `fb.watch` links often lead to a login page. The full link works better.
 - Tested on Linux only.
 
-[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/iamgerwin/reels-downloader/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/iamgerwin/reels-downloader/releases/tag/v0.0.1

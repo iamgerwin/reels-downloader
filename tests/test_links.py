@@ -1,5 +1,7 @@
 import io
-from urllib.error import HTTPError
+from http.client import InvalidURL, RemoteDisconnected
+from ssl import SSLCertVerificationError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -152,6 +154,12 @@ def test_fetch_redirect_uses_the_configured_proxy(monkeypatch):
     assert opener.proxies == {"https": "http://127.0.0.1:8080"}
 
 
+def test_share_link_is_not_blamed_for_an_invalid_proxy(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:port")
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        links.resolve_link(SHARE)
+
+
 def test_share_link_with_non_ascii_redirect_is_handled():
     def fetch(url):
         return links.fetch_redirect(url) if "caf" in url else "/caf\u00e9/x"
@@ -167,9 +175,20 @@ def test_share_link_redirect_loop_ends():
     assert len(seen) == 5
 
 
-def test_share_link_network_error_is_readable():
+@pytest.mark.parametrize(
+    ("error", "shown"),
+    [
+        (TimeoutError("timed out"), "The connection to Facebook failed"),
+        (URLError(OSError(-3, "Name resolution")), "The connection to Facebook failed"),
+        (RemoteDisconnected("closed"), "The connection to Facebook failed"),
+        (URLError(SSLCertVerificationError("self-signed")), "The secure connection to Facebook"),
+        (InvalidURL("contains a space"), "does not lead to"),
+    ],
+)
+def test_share_link_network_error_is_readable(error, shown):
     def fetch(url):
-        raise TimeoutError("timed out")
+        raise error
 
-    with pytest.raises(ReelsError, match="Could not open the share link"):
+    with pytest.raises(ReelsError, match=shown) as caught:
         links.resolve_link(SHARE, fetch)
+    assert "urlopen" not in str(caught.value)

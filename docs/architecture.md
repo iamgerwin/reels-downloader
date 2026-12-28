@@ -3,7 +3,7 @@
 ## Flow
 
 ```text
-links -> validate -> follow share links -> deduplicate
+links -> validate -> follow share links -> deduplicate -> skip if already saved
       -> read formats + select + download (one yt-dlp pass) -> merge -> verify -> save
                           ^                       |
                           +---- retry on 403 -----+
@@ -13,9 +13,16 @@ links -> validate -> follow share links -> deduplicate
 2. **Validate links.** Accept only the known Facebook and YouTube forms.
 3. **Follow share links.** See [Share links](#share-links).
 4. **Deduplicate** by platform and video ID. This must come after step 3, because a share link and a Reel link can be the same video.
-5. **Read, select and download** in one `yt-dlp` pass, to a temporary name in the output folder.
-6. **Merge** into MP4 without re-encoding.
-7. **Verify** with `ffprobe`, then rename to the final name. An incomplete file never has a final name.
+5. **Skip** the video if the requested quality is already saved. See [Already saved](#already-saved).
+6. **Read, select and download** in one `yt-dlp` pass, to a temporary name in the output folder.
+7. **Merge** into MP4 without re-encoding.
+8. **Verify** with `ffprobe`, then rename to the final name. An incomplete file never has a final name.
+
+### Already saved
+
+File names contain the quality that was actually saved, which is normally known only after reading the formats. The requested quality is the exception: whenever it exists it is the first choice, so a file with that name means there is nothing left to do. The app checks for it before contacting the site.
+
+If a different size was saved, such as 540p for a 480p request, the app still has to read the formats before it can skip the video.
 
 ### One pass only
 
@@ -33,6 +40,8 @@ Before choosing a format, the app refuses live streams, which would download wit
 | Audio | Present if the source offered audio; some Reels are silent |
 | Duration | Within 1 second or 1% of the reported duration, whichever is larger |
 | Language | Checked when selecting, because saved files do not label it reliably |
+
+For segmented (HLS) videos, a missing piece fails the download. `yt-dlp` would otherwise leave it out without an error, and the checks above cannot notice, because the gap keeps its timing.
 
 ## Share links
 
@@ -80,6 +89,16 @@ Size takes priority over codec. The app reports when a file uses AV1 or VP9.
 
 ## Retries
 
+### Broken downloads
+
+If the connection breaks while a file is downloading, `yt-dlp` continues from where it stopped, up to 3 times, after waiting 1, 2 and then 4 seconds. Server errors (HTTP 5xx) are treated the same way. Refused requests, such as a 403, and untrusted certificates are not retried.
+
+Each retry is announced on standard error, also without `--verbose`. A server that stops answering is given 20 seconds per attempt, so giving up takes up to about 90 seconds.
+
+This must be set explicitly: the `yt-dlp` command retries 10 times by default, but the library does not retry at all.
+
+### Refused requests
+
 > The IPv4 rule and the 360p rule are built. The retry sequence is planned for Phase 2; for now a 403 is reported straight away.
 
 **YouTube requests use IPv4 from the first attempt** (`source_address` set to `0.0.0.0`). In testing, IPv6 was blocked while IPv4 kept working. If the machine has no IPv4 connection, the app uses the system default.
@@ -112,6 +131,10 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 `yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is. An unexpected error fails only that video, and the rest continue.
 
+Connection problems are the exception. `yt-dlp` keeps the original error, so they are recognised by type and not by text. Only a download that keeps breaking has to be recognised by its text, because no cause is kept there.
+
+The technical cause of any failure is shown with `--verbose`, with links redacted.
+
 | Observed message | Category | What the app should say |
 | --- | --- | --- |
 | `age-restricted and requires authentication`, `Sign in to confirm your age` | Login needed | How to use `--cookies-from-browser` |
@@ -119,6 +142,9 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 | `This video is unavailable` | Removed or wrong link | Check that it opens in a browser |
 | Facebook `No video found` | Unclear | Removed, private or login needed; Facebook does not say which |
 | `HTTP Error 403` | Blocked | Retries were used; try again later, then update |
+| Any connection error (by type) | Connection | Check the internet connection and proxy settings |
+| Untrusted certificate (by type) | Connection | Check the computer's clock and anything that inspects connections |
+| Invalid proxy setting (checked first) | Settings | Which variables to check, without quoting them |
 | `No video formats found` | Nothing to download | No downloadable video was found |
 | `No suitable extractor` | Unsupported link | Which link forms are accepted |
 
@@ -129,6 +155,7 @@ A YouTube block can also surface as `Requested format is not available`, with th
 - Restrict `yt-dlp` with `allowed_extractors` to `youtube`, `facebook` and `facebook:reel`.
 - Ignore the user's global `yt-dlp` configuration, and never load `yt-dlp` plugins. Plugins are code that `yt-dlp` would otherwise run from its config folders or the Python path.
 - Send every request through the proxy `yt-dlp` uses. Share links and `ffprobe` need this set separately, and a direct connection would reveal the user's address. If the proxy type is not supported, that request is not made.
+- Check that the proxy setting is a valid address before using it, and never quote it in a message. Network libraries quote the part they cannot read, which can be the password if it contains an unencoded `/`, `#`, `?` or `\`.
 - Pass the proxy to `ffprobe` in the environment, not as an argument, because it can contain a password.
 - Check TLS certificates when `ffprobe` opens a remote link. It does not do this by default, so the app passes a certificate list.
 - Make `ffprobe` read every file as MP4. If it guessed the type, a playlist posing as a video could make it open other files or links.

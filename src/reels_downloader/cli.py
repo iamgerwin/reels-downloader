@@ -152,8 +152,9 @@ class _ProgressLine:
 
 def _describe(result: Result, quality: int) -> str:
     selection = result.selection
-    if selection is None:
-        return f"  {result.status}: {result.path}"
+    if selection is None:  # skipped without asking the site, so only the file is known
+        size = "" if result.size is None else f"\n  {_megabytes(result.size)}"
+        return f"  {result.status}: {result.path}{size}"
     details = [f"{selection.width}x{selection.height}", selection.codec]
     if not selection.has_audio:
         details.append("no audio in the source")
@@ -171,6 +172,13 @@ def _describe(result: Result, quality: int) -> str:
     return "\n".join(lines)
 
 
+def _failure(source: str, error: ReelsError) -> Result:
+    from .engine import redact
+
+    cause = redact(str(error.__cause__)) if error.__cause__ else None
+    return Result(Status.FAILED, source, error=str(error), cause=cause)
+
+
 def _resolve_all(urls: Sequence[str]) -> list[VideoLink | Result]:
     """Resolve every link in order, dropping repeats of the same video."""
     items: list[VideoLink | Result] = []
@@ -178,7 +186,7 @@ def _resolve_all(urls: Sequence[str]) -> list[VideoLink | Result]:
         try:
             link = resolve_link(url)
         except ReelsError as error:
-            items.append(Result(Status.FAILED, url, error=str(error)))
+            items.append(_failure(url, error))
             continue
         if link not in items:
             items.append(link)
@@ -198,6 +206,11 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
         else:
             _say(f"{prefix} {item}")
             line = _ProgressLine()
+
+            def notify(message: str, line: _ProgressLine = line) -> None:
+                line.clear()
+                _error(f"  {message}")
+
             try:
                 result = download(
                     item,
@@ -207,10 +220,11 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
                     overwrite=args.overwrite,
                     dry_run=args.dry_run,
                     progress=line.update,
+                    notify=notify,
                     log=(lambda message: _error(f"  {message}")) if args.verbose else None,
                 )
             except ReelsError as error:
-                result = Result(Status.FAILED, str(item), error=str(error))
+                result = _failure(str(item), error)
             except Exception as error:  # one bad video must not stop the others
                 if args.verbose:
                     _error(redact(traceback.format_exc()))
@@ -221,6 +235,8 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
         counts[result.status] += 1
         if result.status is Status.FAILED:
             _error("  failed: " + (result.error or "").replace("\n", "\n  "))
+            if args.verbose and result.cause:
+                _error(f"  cause: {result.cause}")
         else:
             _say(_describe(result, args.quality))
 

@@ -27,10 +27,24 @@ The [decisions](decisions.md) are approved and the design has been [tested twice
 
 Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed links, offline tests pass on Python 3.11, 3.13 and 3.14, and a built package installs and runs on its own. A security review followed; its rules are in [architecture.md](architecture.md#security).
 
+## 0.0.2: Fixes from first real use (done 2026-12-28)
+
+The reasons are in the [retrospective](retrospective.md), under the first real use of 0.0.1 and the review of 0.0.2.
+
+**Done when**
+
+- [x] Repeating a finished command works without a connection and makes no requests
+- [x] A download that breaks halfway continues where it stopped
+- [x] A segmented video with a missing piece is never saved
+- [x] Connection problems are explained without technical text, which `--verbose` still shows
+- [x] Each retry is announced, also without `--verbose`
+- [x] An invalid proxy setting is refused without showing any of it
+
 ## Phase 2: Reliability
 
 - YouTube retry sequence and clear error categories
 - Browser cookies and cookie files
+- Retry connection errors while reading a Facebook page; only the download itself is retried so far
 - Parallel platforms, input files and `--json`
 
 **Done when**
@@ -76,6 +90,7 @@ Live tests can fail because of site changes or blocked CI addresses, so they mus
 | YouTube blocks the connection (403) | High during heavy use | IPv4, one request at a time, limited retries, then stop |
 | YouTube changes break downloads | High | Easy updates, retries, scheduled live check |
 | YouTube requires PO tokens for default clients | Medium | Optional provider in Phase 4 |
+| Connection breaks during a download | Medium | Resume up to 3 times, then explain and leave no partial file |
 | Facebook page structure changes | Medium | Update `yt-dlp`; clear error message |
 | Wrong quality or language saved unnoticed | Medium without checks | Verify every file before giving it its final name |
 | Account banned when using cookies | Low by default | Off unless requested; recommend a secondary account |

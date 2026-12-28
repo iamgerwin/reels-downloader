@@ -50,7 +50,7 @@ Share links are [resolved to the full link](architecture.md#share-links) first. 
 3. **No upscaling.** If the requested quality does not exist, the closest suitable one is saved and the app reports the actual size. This is common on Facebook, where available sizes vary by Reel.
 4. **Original audio language.** Shorts can carry many auto-dubbed tracks. A dubbed track must never be saved silently.
 5. **Predictable names:** `{platform}_{id}_{quality}p.mp4`, for example `youtube_5DKndqOJ0c4_720p.mp4`. The quality in the name is the actual one.
-6. **Safe to rerun.** Duplicate links are downloaded once, even when one is a share link, and finished files are skipped.
+6. **Safe to rerun.** Duplicate links are downloaded once, even when one is a share link, and finished files are skipped. If the requested quality is already saved, the site is not contacted.
 7. **Independent links.** One failure does not stop the rest. A summary lists each result.
 
 ## Out of scope for v1

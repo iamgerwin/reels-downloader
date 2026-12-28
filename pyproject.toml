@@ -1,6 +1,6 @@
 [project]
 name = "reels-downloader"
-version = "0.0.1"
+version = "0.0.2"
 description = "Download Facebook Reels and YouTube Shorts as MP4 files"
 readme = "README.md"
 license = "MIT"
