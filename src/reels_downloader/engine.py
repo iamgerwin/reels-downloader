@@ -25,6 +25,7 @@ from .models import (
     VideoLink,
     connection_problem,
 )
+from .proxy import check_proxy
 
 Progress = Callable[[int, int | None], None]
 Log = Callable[[str], None]
@@ -38,6 +39,11 @@ _EXTRACTORS = ["youtube", "facebook", "facebook:reel"]
 _NOTHING_FOUND = ("Requested format is not available", "No video formats found")
 # What yt-dlp says when a download keeps breaking. This is the only trace of the reason.
 _DOWNLOAD_BROKE = "[download] Got error"
+# Pages and media files come from different hosts, and NO_PROXY may cover only one of them.
+_MEDIA_SITES = {
+    Platform.YOUTUBE: "https://www.googlevideo.com",
+    Platform.FACEBOOK: "https://www.fbcdn.net",
+}
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 _DOWNLOAD_RETRIES = 3
 
@@ -246,6 +252,8 @@ def download(
         if not overwrite and requested.exists():
             raise _AlreadySaved(requested)
 
+        for site in (link.url, _MEDIA_SITES[link.platform]):
+            check_proxy(site)
         if dry_run:
             with YoutubeDL(options) as ydl:
                 ydl.extract_info(link.url, download=False)

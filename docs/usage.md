@@ -60,6 +60,8 @@ Results go to standard output. Errors and progress go to standard error.
 
 If `HTTPS_PROXY` is set, every request goes through it. HTTP proxies are supported. With a SOCKS proxy, use full video links, because share links do not work. Facebook videos may then also be saved as AV1 or VP9 instead of H.264.
 
+Special characters in a proxy password must be encoded. For example, write `/` as `%2F`, `#` as `%23` and `?` as `%3F`.
+
 ## Troubleshooting
 
 Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
@@ -68,6 +70,7 @@ Start with `reels-dl --doctor`, which shows what is installed and what is missin
 | --- | --- |
 | `The connection to YouTube failed` (or Facebook) | Check your internet connection and any proxy settings, then run the same command again. Files that are already saved are skipped. |
 | `The secure connection to YouTube could not be verified` (or Facebook) | Check the date and time on your computer. Some proxies and security software also cause this by inspecting connections. |
+| `The proxy setting is not a valid address` | Check `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`. See [Proxies](#proxies) for passwords with special characters. |
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, update the app. |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |

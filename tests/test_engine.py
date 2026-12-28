@@ -227,6 +227,31 @@ def test_only_the_requested_finished_video_is_accepted(fake, tmp_path, info, mes
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("link", [SHORT, REEL])
+def test_invalid_proxy_stops_only_what_needs_the_site(fake, tmp_path, monkeypatch, link):
+    monkeypatch.setenv("HTTPS_PROXY", "http://me:SECRET/x@proxy:1")
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        run(link, tmp_path)
+    assert fake.options is None
+    (tmp_path / engine.file_name(link, 720)).touch()
+    assert run(link, tmp_path).status is Status.SKIPPED
+
+
+@pytest.mark.parametrize(
+    ("link", "page", "media"),
+    [(SHORT, "youtube.com", "googlevideo.com"), (REEL, "facebook.com", "fbcdn.net")],
+)
+def test_invalid_proxy_matters_unless_page_and_media_bypass_it(
+    fake, tmp_path, monkeypatch, link, page, media
+):
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy:port")
+    monkeypatch.setenv("NO_PROXY", page)
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        run(link, tmp_path)
+    monkeypatch.setenv("NO_PROXY", f"{page},{media}")
+    assert run(link, tmp_path, dry_run=True).status is Status.PLANNED
+
+
 def test_unrelated_403_warning_does_not_hide_the_real_reason(fake, tmp_path):
     fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
     fake.error = "ERROR: [youtube] x: Private video"

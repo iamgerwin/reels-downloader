@@ -21,6 +21,10 @@ Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-
 - A download that loses its connection continues where it stopped, up to three times. Before, one short break failed the video.
 - A segmented (HLS) video with a missing piece is reported as failed. Before, it could be saved with a gap and no warning.
 
+### Security
+
+- Refuse an invalid proxy setting before contacting a site, without quoting it. Before, an error could show the proxy password if it contained an unencoded `/`, `#` or `?`.
+
 ## [0.0.1] - 2026-12-28
 
 First release: the `reels-dl` command downloads public Facebook Reels and YouTube Shorts as MP4 files, without a login.

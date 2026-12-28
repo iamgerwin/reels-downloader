@@ -154,6 +154,12 @@ def test_fetch_redirect_uses_the_configured_proxy(monkeypatch):
     assert opener.proxies == {"https": "http://127.0.0.1:8080"}
 
 
+def test_share_link_is_not_blamed_for_an_invalid_proxy(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:port")
+    with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
+        links.resolve_link(SHARE)
+
+
 def test_share_link_with_non_ascii_redirect_is_handled():
     def fetch(url):
         return links.fetch_redirect(url) if "caf" in url else "/caf\u00e9/x"
