@@ -23,7 +23,7 @@ Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-
 
 ### Security
 
-- Refuse an invalid proxy setting before contacting a site, without quoting it. Before, an error could show the proxy password if it contained an unencoded `/`, `#` or `?`.
+- Refuse an invalid proxy setting before contacting a site, without quoting it. Before, an error could show the proxy password if it contained an unencoded `/`, `#`, `?` or `\`.
 
 ## [0.0.1] - 2026-12-28
 

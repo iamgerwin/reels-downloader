@@ -44,6 +44,7 @@ def test_other_proxy_types_never_fall_back_to_a_direct_connection(monkeypatch, p
         "http://me:SECRET#x@proxy:1",
         "http://me:SECRET?x@proxy:1",
         "http://me:123/SECRET@proxy:1",
+        "http://me:SECRET\\x@proxy:1",
         "me:SECRET/x@proxy:1",
         "socks5://me:SECRET/x@proxy:1",
     ],
@@ -65,6 +66,7 @@ def test_invalid_setting_is_refused_without_showing_it(monkeypatch, proxy):
         {"HTTPS_PROXY": "http://me:p@ss@proxy:1"},
         {"HTTPS_PROXY": "http://[::1]:1"},
         {"ALL_PROXY": "socks5://me:pass@proxy"},
+        {"ALL_PROXY": "socks5://me:pa\\ss@proxy:1"},
         {"HTTPS_PROXY": "http://proxy:port", "NO_PROXY": "facebook.com"},
     ],
 )

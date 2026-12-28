@@ -14,8 +14,11 @@ def _is_address(proxy: str) -> bool:
         _ = parts.port  # raises ValueError unless it is a number in range
     except ValueError:
         return False
-    # An @ after the address means that an unencoded / ? or # cut the password in two.
-    return bool(parts.hostname) and "@" not in parts.path + parts.query + parts.fragment
+    # An unencoded / ? or # cuts the password in two, which leaves an @ after the address.
+    # For HTTP proxies the network libraries also cut at a \, which Python does not.
+    rest = parts.path + parts.query + parts.fragment
+    cut = "@" in rest or ("\\" in proxy and not parts.scheme.startswith("socks"))
+    return bool(parts.hostname) and not cut
 
 
 def _configured_proxy(url: str) -> str | None:

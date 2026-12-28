@@ -60,7 +60,7 @@ Results go to standard output. Errors and progress go to standard error.
 
 If `HTTPS_PROXY` is set, every request goes through it. HTTP proxies are supported. With a SOCKS proxy, use full video links, because share links do not work. Facebook videos may then also be saved as AV1 or VP9 instead of H.264.
 
-Special characters in a proxy password must be encoded. For example, write `/` as `%2F`, `#` as `%23` and `?` as `%3F`.
+Special characters in a proxy password must be encoded. For example, write `/` as `%2F`, `#` as `%23`, `?` as `%3F` and `\` as `%5C`.
 
 ## Troubleshooting
 

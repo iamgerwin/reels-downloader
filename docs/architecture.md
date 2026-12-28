@@ -155,7 +155,7 @@ A YouTube block can also surface as `Requested format is not available`, with th
 - Restrict `yt-dlp` with `allowed_extractors` to `youtube`, `facebook` and `facebook:reel`.
 - Ignore the user's global `yt-dlp` configuration, and never load `yt-dlp` plugins. Plugins are code that `yt-dlp` would otherwise run from its config folders or the Python path.
 - Send every request through the proxy `yt-dlp` uses. Share links and `ffprobe` need this set separately, and a direct connection would reveal the user's address. If the proxy type is not supported, that request is not made.
-- Check that the proxy setting is a valid address before using it, and never quote it in a message. Network libraries quote the part they cannot read, which can be the password if it contains an unencoded `/`, `#` or `?`.
+- Check that the proxy setting is a valid address before using it, and never quote it in a message. Network libraries quote the part they cannot read, which can be the password if it contains an unencoded `/`, `#`, `?` or `\`.
 - Pass the proxy to `ffprobe` in the environment, not as an argument, because it can contain a password.
 - Check TLS certificates when `ffprobe` opens a remote link. It does not do this by default, so the app passes a certificate list.
 - Make `ffprobe` read every file as MP4. If it guessed the type, a playlist posing as a video could make it open other files or links.

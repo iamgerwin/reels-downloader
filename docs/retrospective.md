@@ -58,7 +58,7 @@ The fixes for 0.0.2 were compared with 0.0.1 under the same failures before merg
 
 **What to keep:** comparing with the released version, and testing the tests with deliberate bugs.
 
-**What to improve:** claim only what was measured, and for which site. Try unusual values wherever a secret is involved.
+**What to improve:** claim only what was measured, and for which site. Where a secret is involved, test every special character and not just a few examples: the first fix for the proxy password still missed the backslash.
 
 ## 2026-12-28: first real use of 0.0.1
 
