@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/iamgerwin/reels-downloader)](https://github.com/iamgerwin/reels-downloader/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Download Facebook Reels and YouTube Shorts as MP4 files from the command line. Public videos need no login.
+Download YouTube videos, YouTube Shorts and Facebook Reels as MP4 files from the command line. Public videos need no login.
 
 ```console
 $ reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.com/reel/1006644072202382"
@@ -18,9 +18,10 @@ $ reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.co
 2 saved
 ```
 
-- **Several links at once**, including Facebook share links
+- **YouTube videos and Shorts, and Facebook Reels**, several links at once
 - **480p, 720p or 1080p**, with 720p as the default
 - **Original audio**, not an automatic dub
+- **One link, one video**, even if a YouTube link also names a playlist
 - **Checked files:** size, audio and duration are verified before a file is saved
 - **Safe to repeat:** videos already saved at the quality you ask for are skipped, even offline
 - **Handles short breaks:** an interrupted download continues where it stopped
@@ -45,7 +46,7 @@ reels-dl --doctor
 
 The last command checks that everything is ready. The app has only been tested on Linux. On macOS, `brew install ffmpeg` provides ffmpeg.
 
-To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.2`. To move to a newer one later, see [Update](#update).
+To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.1.0`. To move to a newer one later, see [Update](#update).
 
 ## Use
 
@@ -53,17 +54,19 @@ To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/re
 reels-dl "URL"                              # save to ./downloads at 720p
 reels-dl "URL" "URL" "URL"                  # several links
 reels-dl -q 1080 -o ~/Videos/reels "URL"    # choose the quality and folder
-reels-dl --dry-run "URL"                    # preview without downloading
+reels-dl --dry-run "URL"                    # preview, with the expected size if known
 ```
 
 Keep links in quotes, because some contain characters your shell treats specially.
+
+Long YouTube videos can take several gigabytes, so preview them first. A download that cannot fit on the disk is refused before it starts.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `-q`, `--quality` | `720` | `480`, `720` or `1080` |
 | `-o`, `--output` | `./downloads` | Destination folder |
 | `--overwrite` | off | Replace files that already exist instead of skipping them |
-| `--dry-run` | off | Show what would be saved |
+| `--dry-run` | off | Show what would be saved, and the expected size if known |
 | `--doctor` | off | Check what the app needs to run |
 | `-v`, `--verbose` | off | Show detailed logs |
 | `--version` | | Show the version |

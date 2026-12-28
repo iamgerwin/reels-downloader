@@ -15,13 +15,13 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 
 ## Summary
 
-- **Login:** not needed for public videos. Ten Reels and seven Shorts were downloaded without an account.
+- **Login:** not needed for public videos. Reels, Shorts and regular YouTube videos were all downloaded without an account.
 - **Engine:** Python app using `yt-dlp` as a library, with `ffmpeg` to merge video and audio.
 - **Playwright:** not used for downloading. On YouTube the browser only receives a proprietary stream, not an MP4.
 - **Main risk:** YouTube changes often and can block a connection with HTTP 403. The app uses IPv4, explains a block when it happens, and is easy to update. Automatic retries after a block are planned.
-- **Status:** Phase 1, the working downloader, is released, with fixes from its first real use in [0.0.2](../CHANGELOG.md). Phase 2 is next.
+- **Status:** Phase 1, the working downloader, is released, with fixes from its first real use in 0.0.2 and regular YouTube videos in [0.1.0](../CHANGELOG.md). Phase 2 is next.
 
-Research date: 2026-12-28 (both rounds).
+Research date: 2026-12-28 (all three rounds).
 
 ## After a release, review or notable run
 

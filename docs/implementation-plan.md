@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Regular YouTube videos follow in 0.1.0, before Phase 2. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Regular YouTube videos were added in 0.1.0. Phase 2 is next. Each phase ends in a usable, tested state.
 
 ## Before Phase 1 (done)
 
@@ -40,11 +40,11 @@ The reasons are in the [retrospective](retrospective.md), under the first real u
 - [x] Each retry is announced, also without `--verbose`
 - [x] An invalid proxy setting is refused without showing any of it
 
-## 0.1.0: Regular YouTube videos
+## 0.1.0: Regular YouTube videos (done 2026-12-28)
 
 **Goal:** a `youtube.com/watch?v=ID` link works as well as a Shorts link.
 
-The engine can already download these videos, but its rules were made for Shorts. [Round 3 of the research](research.md#round-3-regular-youtube-videos) shows what has to change.
+The engine can already download these videos, but its rules were made for Shorts. [Round 3 of the research](research.md#round-3-regular-youtube-videos) shows what had to change.
 
 | Step | Change |
 | --- | --- |
@@ -58,14 +58,14 @@ The engine can already download these videos, but its rules were made for Shorts
 
 **Done when**
 
-- [ ] A `watch?v=ID` link, a `youtu.be` link and a Shorts link to the same video in one command produce one file
-- [ ] A link with a playlist downloads one video, and a link with only a playlist is refused
-- [ ] A 2.35:1 film gives YouTube's own 480p, 720p and 1080p versions
-- [ ] A video from 2005 that only exists in 240p is saved
-- [ ] A response with only the basic 360p file is still refused
-- [ ] A dubbed regular video is saved with its original audio
-- [ ] A download that cannot fit is refused before it starts
-- [ ] The sample Reel and Short give the same files as 0.0.2
+- [x] A `watch?v=ID` link, a `youtu.be` link and a Shorts link to the same video in one command produce one file
+- [x] A link with a playlist downloads one video, and a link with only a playlist is refused
+- [x] A 2.35:1 film gives YouTube's own 480p, 720p and 1080p versions
+- [x] A video from 2005 that only exists in 240p is saved
+- [x] A response with only the basic 360p file is still refused
+- [x] A dubbed regular video is saved with its original audio
+- [x] A download that cannot fit is refused before it starts
+- [x] The sample Reel and Short give the same files as 0.0.2
 
 ## Phase 2: Reliability
 

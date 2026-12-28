@@ -16,6 +16,8 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Scheduled check against live videos | One day of testing says nothing about next month | Phase 3 |
 | `--log-file` option with timestamps | Logs for this review had to be captured by hand | Proposed |
 | Remember when the requested quality does not exist | Would let a 540p file saved for a 480p request be skipped offline too | Proposed |
+| Sizes above 1080p | YouTube often has 1440p and 2160p, but only in VP9 or AV1 | Proposed |
+| Prefer 30 fps, or a smaller file, for long videos | The picture of a 10-hour video takes 7.5 GB in 60 fps and 3.2 GB in 30 fps, both at 720p | Proposed |
 | Test a disk that is actually full | A limit on file size fails cleanly and leaves nothing behind, but that is only similar | Proposed |
 
 *Proposed* items need the owner's decision before they enter the plan.
@@ -37,7 +39,32 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | The server stops answering during a download | Says so and tries again, then gives up after about 90 seconds | Tested |
 | A Short has one audio language, not marked as original | Accepts it, since there is no other to confuse it with | Seen in real use |
 | YouTube returns incomplete page data | `yt-dlp` reads it again. The warning shows only with `-v` | Seen in real use |
+| A YouTube link names a video and a playlist | Downloads only the video | Tested |
+| A wide or very tall video on Facebook | Measures its short side, which may not match Facebook's own name for the size | Assumption |
+| A video is too large for the disk | Refuses it before the download starts, if the site gives the size | Tested |
+| Something else fills the disk during a download | Fails and removes the partial file | Tested only with a file size limit |
 | Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | Tested |
+
+## 2026-12-28: regular YouTube videos
+
+A regular video was tried out of curiosity. The `watch` link was refused, but the same video worked as a `youtu.be` link. That led to [0.1.0](implementation-plan.md#010-regular-youtube-videos-done-2026-12-28).
+
+**What went well**
+
+- Looking at 12 real videos before planning changed the plan. Accepting the link looked like the whole job, but was the smallest part.
+- The selection rules are separate from the network, so real format lists could be tried and kept as tests.
+
+**What went wrong**
+
+| Problem | Cause |
+| --- | --- |
+| Old videos were refused as if YouTube had blocked the connection | The rule was only tested on Shorts, which are never that old |
+| Wide films got the wrong size | The short side was tested on upright and 16:9 videos only |
+| Both could already happen with `youtu.be` links | The link form was accepted without asking what else it can lead to |
+
+**What to keep:** trying real videos of many kinds before writing a plan.
+
+**What to improve:** when a link form is accepted, test every kind of video it can lead to.
 
 ## 2026-12-28: release of 0.0.2
 

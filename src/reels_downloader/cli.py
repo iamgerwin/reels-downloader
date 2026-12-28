@@ -36,10 +36,12 @@ _STALE_AFTER_DAYS = 60
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="reels-dl",
-        description="Download Facebook Reels and YouTube Shorts as MP4 files.",
+        description="Download YouTube videos, YouTube Shorts and Facebook Reels as MP4 files.",
         epilog="Only download videos you own or have permission to save.",
     )
-    parser.add_argument("urls", nargs="*", metavar="URL", help="one or more Reel or Shorts links")
+    parser.add_argument(
+        "urls", nargs="*", metavar="URL", help="one or more YouTube or Facebook video links"
+    )
     parser.add_argument(
         "-q",
         "--quality",

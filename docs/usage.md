@@ -31,13 +31,13 @@ Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was act
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
 - If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
-- Regular videos can be very large. A 10-hour video takes about 7.5 GB at 720p and 30 GB at 1080p. `--dry-run` shows the expected size if the site gives it.
+- Regular videos can be very large. A 10-hour video can take about 8 GB at 720p and 30 GB at 1080p. `--dry-run` shows the expected size if the site gives it.
 - Before a download, the app checks that it fits on the disk. YouTube videos need about twice their size for a moment, because video and sound arrive separately and are then merged into a new file.
 - During a download, a hidden `.reels-dl-...` folder holds the partial files. It is removed afterwards. If the computer loses power or the app is force-killed, you can delete that folder yourself.
 
 ## Audio
 
-Shorts can have many automatically dubbed tracks. The app picks the one YouTube marks as original. If none is marked, it saves the best match and adds a note. Some Reels have no sound at all, which is also noted.
+YouTube videos and Shorts can have many automatically dubbed tracks. The app picks the one YouTube marks as original. If none is marked, it saves the best match and adds a note. Some Reels have no sound at all, which is also noted.
 
 ## Many links
 
@@ -70,7 +70,8 @@ Special characters in a proxy password must be encoded. For example, write `/` a
 
 - If YouTube blocks the connection (HTTP 403), the app reports it but does not try again by itself.
 - Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
-- Videos are downloaded one at a time.
+- Videos are downloaded one at a time, and playlists and channels are not supported.
+- The largest size is 1080p, even if YouTube offers more.
 - Only the download itself continues after a break. If the connection fails while opening a Facebook page, run the command again.
 - Share links do not work through SOCKS proxies.
 - `fb.watch` links often lead to a login page. The full link works better.

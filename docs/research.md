@@ -8,7 +8,7 @@ Testing had two rounds before the first release. Round 1 used one video per site
 
 # Round 3: regular YouTube videos
 
-Tested on 2026-12-28 with version 0.0.2, by reading the formats of 12 public videos. `youtu.be` links were already accepted, so the selection rules could be tried as they were.
+Tested on 2026-12-28 with version 0.0.2, by reading the formats of 12 public videos and one live stream. `youtu.be` links were already accepted, so the selection rules could be tried as they were.
 
 | Kind of video | Result with 0.0.2 |
 | --- | --- |
@@ -38,7 +38,11 @@ YouTube's basic file (format `18`) is refused because its audio may be a dub, an
 
 ### Long videos can be very large
 
-A 10-hour video takes about 7.5 GB at 720p and 30 GB at 1080p. Video and audio are merged into a new file, so the disk needs that space twice for a moment. Shorts are too small for this to matter.
+The 10-hour video takes about 8 GB at 720p and 30 GB at 1080p, including sound. Video and audio are merged into a new file, so the disk needs that space twice for a moment. Shorts are too small for this to matter.
+
+### Result with 0.1.0
+
+Both samples from the earlier rounds give the same files as 0.0.2. The 2005 video, a 2.35:1 film and a video with 25 audio languages were downloaded; the first two were also decoded without errors. The other sizes, the finished stream and the 10-hour video were only previewed. The 10-hour video at 1080p was refused, because it needed 60.6 GB.
 
 # Round 2: challenging the design
 
