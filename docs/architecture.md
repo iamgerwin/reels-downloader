@@ -121,7 +121,7 @@ Client names will change over time, so they belong in one configuration constant
 
 ## Parallel downloads
 
-> Planned for Phase 2. Phase 1 downloads one video at a time.
+> Planned for Phase 2. For now, videos are downloaded one at a time.
 
 One worker per platform by default, so YouTube and Facebook run side by side while each site gets one request at a time. Large YouTube batches add a 5 s delay between videos. Each worker uses its own `YoutubeDL` instance.
 
@@ -129,7 +129,7 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 ## Errors
 
-`yt-dlp` reports most failures as the same exception type, so the app has to match message text. Phase 1 recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is. An unexpected error fails only that video, and the rest continue.
+`yt-dlp` reports most failures as the same exception type, so the app has to match message text. For now it recognises 403 errors and shortens the other messages; the full table is planned for Phase 2. Keep the patterns in one place with a test for each. An unrecognised message is shown as it is. An unexpected error fails only that video, and the rest continue.
 
 Connection problems are the exception. `yt-dlp` keeps the original error, so they are recognised by type and not by text. Only a download that keeps breaking has to be recognised by its text, because no cause is kept there.
 
@@ -189,4 +189,4 @@ uv tool install git+https://github.com/iamgerwin/reels-downloader
 uv tool upgrade reels-downloader
 ```
 
-`yt-dlp` gets a minimum version but no maximum, so upgrading the app also picks up extractor fixes. A lock file keeps development and CI repeatable.
+`yt-dlp` gets a minimum version but no maximum, so upgrading the app also picks up extractor fixes. An app installed by its version tag is not upgraded; it has to be installed again without the tag. A lock file keeps development and CI repeatable.
