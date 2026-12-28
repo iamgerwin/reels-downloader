@@ -178,6 +178,54 @@ def test_dry_run_writes_nothing(fake, tmp_path):
     assert not (tmp_path / "later").exists()
 
 
+@pytest.mark.parametrize(
+    ("video", "audio", "expected"),
+    [
+        ({"filesize": 900}, {"filesize": 100}, 1000),
+        ({"filesize_approx": 900}, {"filesize": 100}, 1000),
+        ({"filesize": 900}, {}, None),
+        ({}, {}, None),
+    ],
+)
+def test_preview_gives_the_expected_size_if_it_is_known(fake, tmp_path, video, audio, expected):
+    fake.formats = [{**VIDEO, **video}, {**AUDIO, **audio}]
+    assert run(SHORT, tmp_path, dry_run=True).size == expected
+
+
+def disk_with(monkeypatch, free):
+    usage = shutil.disk_usage("/")._replace(free=free)
+    monkeypatch.setattr(engine.shutil, "disk_usage", lambda _: usage)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    ("formats", "needed"),
+    [
+        # Separate tracks are merged into a new file, so both exist for a moment.
+        ([{**VIDEO, "filesize": 9_000_000_000}, {**AUDIO, "filesize": 1_000_000_000}], 20),
+        ([{**VIDEO, "acodec": "mp4a", "filesize": 10_000_000_000}], 10),
+    ],
+)
+def test_download_that_cannot_fit_is_refused_before_it_starts(
+    fake, tmp_path, monkeypatch, formats, needed
+):
+    fake.formats = formats
+    disk_with(monkeypatch, needed * 1_000_000_000 - 1)
+    with pytest.raises(ReelsError, match=rf"needs about {needed}\.0 GB .* {needed}\.0 GB is free"):
+        run(SHORT, tmp_path)
+    assert fake.downloads == 0
+    assert list(tmp_path.iterdir()) == []
+    assert run(SHORT, tmp_path, dry_run=True).status is Status.PLANNED
+    disk_with(monkeypatch, needed * 1_000_000_000)
+    assert run(SHORT, tmp_path).status is Status.SAVED
+
+
+@needs_ffmpeg
+def test_unknown_size_is_not_a_reason_to_refuse(fake, tmp_path, monkeypatch):
+    disk_with(monkeypatch, 1)
+    assert run(REEL, tmp_path).status is Status.SAVED
+
+
 @pytest.mark.parametrize(("link", "name"), [(SHORT, "720p"), (REEL, "546p")])
 def test_only_youtube_is_measured_by_its_frame(fake, tmp_path, link, name):
     fake.formats = [{**VIDEO, "width": 1280, "height": 546}, AUDIO]

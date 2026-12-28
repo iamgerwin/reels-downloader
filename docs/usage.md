@@ -31,6 +31,8 @@ Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was act
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
 - If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
+- Regular videos can be very large. A 10-hour video takes about 7.5 GB at 720p and 30 GB at 1080p. `--dry-run` shows the expected size if the site gives it.
+- Before a download, the app checks that it fits on the disk. YouTube videos need about twice their size for a moment, because video and sound arrive separately and are then merged into a new file.
 - During a download, a hidden `.reels-dl-...` folder holds the partial files. It is removed afterwards. If the computer loses power or the app is force-killed, you can delete that folder yourself.
 
 ## Audio
@@ -87,6 +89,7 @@ Start with `reels-dl --doctor`, which shows what is installed and what is missin
 | `The proxy setting is not a valid address` | Check `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`. See [Proxies](#proxies) for passwords with special characters. |
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, [update the app](../README.md#update). |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
+| `This video needs about ... but only ... is free` | Choose a lower quality with `-q`, or a folder on another disk with `-o`. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |
 | `Node.js 22+ or Deno 2.3+ is required` | Install either one. Bun does not work. |
 | `This video is age-restricted`, `Private video` | These need a login, which is not supported yet. |

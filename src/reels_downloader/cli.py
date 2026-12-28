@@ -26,6 +26,7 @@ from .models import (
     Result,
     Status,
     VideoLink,
+    readable_size,
 )
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_INTERRUPTED = 0, 1, 2, 130
@@ -130,10 +131,6 @@ def _doctor() -> int:
     return EXIT_OK
 
 
-def _megabytes(size: int) -> str:
-    return f"{size / 1_000_000:.1f} MB"
-
-
 class _ProgressLine:
     """A single updating line, shown only when stderr is a terminal."""
 
@@ -142,7 +139,9 @@ class _ProgressLine:
 
     def update(self, done: int, total: int | None) -> None:
         if self._enabled:
-            amount = f"{done / total:4.0%} of {_megabytes(total)}" if total else _megabytes(done)
+            amount = (
+                f"{done / total:4.0%} of {readable_size(total)}" if total else readable_size(done)
+            )
             print(f"\r  downloading {amount}\033[K", end="", file=sys.stderr, flush=True)
 
     def clear(self) -> None:
@@ -153,7 +152,7 @@ class _ProgressLine:
 def _describe(result: Result, quality: int) -> str:
     selection = result.selection
     if selection is None:  # skipped without asking the site, so only the file is known
-        size = "" if result.size is None else f"\n  {_megabytes(result.size)}"
+        size = "" if result.size is None else f"\n  {readable_size(result.size)}"
         return f"  {result.status}: {result.path}{size}"
     details = [f"{selection.width}x{selection.height}", selection.codec]
     if not selection.has_audio:
@@ -161,7 +160,8 @@ def _describe(result: Result, quality: int) -> str:
     elif selection.language:
         details.append(f"audio {selection.language}")
     if result.size is not None:
-        details.append(_megabytes(result.size))
+        about = "about " if result.status is Status.PLANNED else ""
+        details.append(about + readable_size(result.size))
     lines = [f"  {result.status}: {result.path}", f"  {', '.join(details)}"]
     if selection.quality != quality:
         lines.append(f"  note: {quality}p is not available, so this is {selection.quality}p")

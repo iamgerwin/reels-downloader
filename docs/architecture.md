@@ -28,6 +28,10 @@ If a different size was saved, such as 540p for a 480p request, the app still ha
 
 Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.
 
+### Free space
+
+Once the formats are chosen, the app compares their expected size with the free space and refuses a download that cannot fit. Separate video and audio count twice, because they are merged into a new file before they are removed. If the site gives no size, as with Facebook's `sd` and `hd` files, there is no check.
+
 ### Only the requested video
 
 Before choosing a format, the app refuses live streams, which would download without end, and any video whose ID differs from the link. Without the second check, a page with several videos could save the wrong one under the requested name.
@@ -152,6 +156,7 @@ The technical cause of any failure is shown with `--verbose`, with links redacte
 | Any connection error (by type) | Connection | Check the internet connection and proxy settings |
 | Untrusted certificate (by type) | Connection | Check the computer's clock and anything that inspects connections |
 | Invalid proxy setting (checked first) | Settings | Which variables to check, without quoting them |
+| Not enough free space (checked first) | Disk | How much is needed and free, and to choose a lower quality or another folder |
 | `No video formats found` | Nothing to download | No downloadable video was found |
 | `No suitable extractor` | Unsupported link | Which link forms are accepted |
 

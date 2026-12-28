@@ -92,6 +92,13 @@ class Selection:
     # False when several languages are offered and none is marked as the original.
     language_confirmed: bool = True
 
+    @property
+    def expected_size(self) -> int | None:
+        """The download size in bytes, or None if the site does not give it."""
+        tracks = [track for track in (self.video, self.audio) if track]
+        sizes = [track.get("filesize") or track.get("filesize_approx") for track in tracks]
+        return int(sum(sizes)) if all(sizes) else None
+
     def as_format(self) -> dict[str, Any]:
         """The value yt-dlp expects back from a format selection function."""
         if self.audio is None:
@@ -102,6 +109,10 @@ class Selection:
             "requested_formats": [self.video, self.audio],
             "protocol": f"{self.video['protocol']}+{self.audio['protocol']}",
         }
+
+
+def readable_size(size: int) -> str:
+    return f"{size / 1e9:.1f} GB" if size >= 1e9 else f"{size / 1e6:.1f} MB"
 
 
 class Status(StrEnum):

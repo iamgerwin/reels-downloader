@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import socket
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
@@ -24,6 +25,7 @@ from .models import (
     Status,
     VideoLink,
     connection_problem,
+    readable_size,
 )
 from .proxy import check_proxy
 
@@ -179,6 +181,20 @@ def _has(fmt: formats.Format, kind: str) -> bool:
     return fmt.get(kind) not in (None, "none")
 
 
+def _check_space(folder: Path, selection: Selection) -> None:
+    """Refuse a download that would fill the disk. Regular videos can be tens of gigabytes."""
+    if selection.expected_size is None:
+        return
+    # Separate tracks are merged into a new file before they are removed.
+    needed = selection.expected_size * (2 if selection.audio else 1)
+    free = shutil.disk_usage(folder).free
+    if needed > free:
+        raise ReelsError(
+            f"This video needs about {readable_size(needed)} while it is being saved, but only "
+            f"{readable_size(free)} is free. Choose a lower quality or another folder."
+        )
+
+
 def _check_video(link: VideoLink, info: dict[str, Any]) -> None:
     """Refuse anything other than the one finished video that was asked for."""
     if info.get("_type", "video") != "video":
@@ -219,6 +235,8 @@ def download(
         target = folder / file_name(link, chosen.quality)
         if not overwrite and target.exists():
             raise _AlreadySaved(target)
+        if not dry_run:
+            _check_space(folder, chosen)
         yield chosen.as_format()
 
     def check(info: dict[str, Any], *, incomplete: bool = False) -> None:
@@ -278,6 +296,7 @@ def download(
                 str(link),
                 folder / file_name(link, chosen.quality),
                 selection=chosen,
+                size=chosen.expected_size,
             )
 
         folder.mkdir(parents=True, exist_ok=True)

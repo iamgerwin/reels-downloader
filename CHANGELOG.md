@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Download regular YouTube videos, not only Shorts: `youtube.com/watch?v=ID` links and, for streams that have ended, `youtube.com/live/ID`. If the link also names a playlist, only the one video is downloaded.
+- Show the expected size with `--dry-run`, if the site gives it.
+- Refuse a download that cannot fit on the disk before it starts. A 10-hour video can take 30 GB at 1080p, and twice that while it is being saved.
 
 ### Changed
 
