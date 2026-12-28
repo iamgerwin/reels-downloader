@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from reels_downloader import cli
+from reels_downloader.models import UPDATE_COMMAND
 
 ROOT = Path(__file__).parent.parent
 OPTIONS = {
@@ -25,6 +26,11 @@ def test_version_is_the_same_everywhere():
     version = tomllib.loads(read("pyproject.toml"))["project"]["version"]
     assert set(re.findall(r"@v(\d+(?:\.\d+)+)", read("README.md"))) == {version}
     assert f"\n## [{version}] - " in read("CHANGELOG.md")
+
+
+def test_readme_gives_the_same_commands_as_the_app():
+    install = UPDATE_COMMAND.replace(" --upgrade", "")
+    assert {install, UPDATE_COMMAND} <= set(read("README.md").splitlines())
 
 
 @pytest.mark.parametrize("name", ["README.md", "docs/requirements.md"])

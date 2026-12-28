@@ -81,7 +81,7 @@ The [plan](implementation-plan.md) shows which of these come next.
 
 ## Troubleshooting
 
-Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
+Start with `reels-dl --doctor`, which shows what is installed, missing or old. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
 
 | Message | What to do |
 | --- | --- |

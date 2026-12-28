@@ -202,7 +202,7 @@ tests/
 
 ```bash
 uv tool install git+https://github.com/iamgerwin/reels-downloader
-uv tool upgrade reels-downloader
+uv tool install --upgrade git+https://github.com/iamgerwin/reels-downloader
 ```
 
-`yt-dlp` gets a minimum version but no maximum, so upgrading the app also picks up extractor fixes. An app installed by its version tag is not upgraded; it has to be installed again without the tag. A lock file keeps development and CI repeatable.
+`yt-dlp` gets a minimum version but no maximum, so updating the app also picks up extractor fixes. The second command is the one the app and the docs suggest, because it updates both the app and `yt-dlp` for every install. The shorter `uv tool upgrade` leaves an app installed by its version tag as it is, and a plain install without `--upgrade` keeps an old `yt-dlp`. A lock file keeps development and CI repeatable.

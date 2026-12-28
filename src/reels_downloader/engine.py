@@ -18,6 +18,7 @@ from yt_dlp.utils import YoutubeDLError
 
 from . import formats, media
 from .models import (
+    UPDATE_COMMAND,
     Platform,
     ReelsError,
     Result,
@@ -141,8 +142,8 @@ def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     if any("HTTP Error 403" in cause for cause in causes):
         return (
             f"{link.platform.label} refused the connection (HTTP 403). This is often "
-            "temporary: wait 20 minutes or more, then try again. If it continues, update with: "
-            "uv tool upgrade reels-downloader"
+            "temporary: wait 20 minutes or more, then try again. If it continues, update with:\n"
+            f"{UPDATE_COMMAND}"
         )
     if nothing_found:
         return "No downloadable video was found."

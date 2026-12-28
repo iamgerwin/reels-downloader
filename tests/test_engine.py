@@ -18,7 +18,7 @@ from yt_dlp.networking.exceptions import (
 from yt_dlp.utils import DownloadError
 
 from reels_downloader import engine, media
-from reels_downloader.models import Platform, ReelsError, Status, VideoLink
+from reels_downloader.models import UPDATE_COMMAND, Platform, ReelsError, Status, VideoLink
 
 SHORT = VideoLink(Platform.YOUTUBE, "5DKndqOJ0c4")
 REEL = VideoLink(Platform.FACEBOOK, "1006644072202382")
@@ -368,8 +368,9 @@ def test_nothing_found_does_not_mention_ytdlp_options(fake, tmp_path):
 def test_hidden_403_is_explained(fake, tmp_path):
     fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
     fake.error = "ERROR: [youtube] x: Requested format is not available"
-    with pytest.raises(ReelsError, match="YouTube refused"):
+    with pytest.raises(ReelsError, match="YouTube refused") as caught:
         run(SHORT, tmp_path)
+    assert str(caught.value).endswith(f"\n{UPDATE_COMMAND}")  # on its own line, easy to copy
 
 
 @pytest.mark.parametrize(

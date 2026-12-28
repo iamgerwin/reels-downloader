@@ -21,6 +21,7 @@ from .media import check_prerequisites, js_runtimes, tool_version
 from .models import (
     DEFAULT_QUALITY,
     QUALITIES,
+    UPDATE_COMMAND,
     PrerequisiteError,
     ReelsError,
     Result,
@@ -112,11 +113,11 @@ def _doctor() -> int:
         age = (date.today() - date(*map(int, ytdlp_version.split(".")[:3]))).days
     except (TypeError, ValueError):
         age = 0
-    note = " (old: run uv tool upgrade reels-downloader)" if age > _STALE_AFTER_DAYS else ""
+    is_old = age > _STALE_AFTER_DAYS
     rows = {
         "reels-dl": __version__,
         "Python": platform.python_version(),
-        "yt-dlp": ytdlp_version + note,
+        "yt-dlp": ytdlp_version + (" (old)" if is_old else ""),
         "ffmpeg": tool_version("ffmpeg") or "missing",
         "ffprobe": tool_version("ffprobe") or "missing",
         "JavaScript": runtimes or "missing",
@@ -124,6 +125,8 @@ def _doctor() -> int:
     }
     for name, value in rows.items():
         print(f"{name:<11} {value}")
+    if is_old:
+        print(f"\nyt-dlp is old, so downloads may fail. Update with:\n{UPDATE_COMMAND}")
     try:
         check_prerequisites()
     except PrerequisiteError as error:

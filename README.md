@@ -78,10 +78,10 @@ The [user guide](docs/usage.md) covers supported links, how quality is chosen, u
 YouTube and Facebook change often. If downloads start failing, update first:
 
 ```bash
-uv tool upgrade reels-downloader
+uv tool install --upgrade git+https://github.com/iamgerwin/reels-downloader
 ```
 
-If you installed a version by its tag, this command does nothing. Run the [install command](#install) again without the tag instead.
+This gives you the newest version of the app and of [yt-dlp](https://github.com/yt-dlp/yt-dlp), even if you installed a version by its tag. `uv tool upgrade` would leave a tagged version as it is.
 
 ## Develop
 

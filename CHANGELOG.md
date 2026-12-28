@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Say so when the connection is lost while a Facebook video is being checked. Before, the app could quietly save an AV1 file instead of H.264, or claim that no video was found.
 - Replace an empty file that has the name of the video. Before, it counted as already saved.
 - Report a folder that has the name of the video before anything is downloaded. Before, it counted as already saved too, or failed only at the end with `--overwrite`.
+- Give an update command that works for every install made with `uv`. Before, the message for an HTTP 403 and `--doctor` suggested `uv tool upgrade`, which does nothing for a version installed by its tag.
 
 ## [0.1.0] - 2026-12-28
 
