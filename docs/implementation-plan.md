@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Regular YouTube videos were added in 0.1.0. Phase 2 is next. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Regular YouTube videos were added in 0.1.0, with small fixes in 0.1.1. Phase 2 is next. Each phase ends in a usable, tested state.
 
 ## Before Phase 1 (done)
 
@@ -66,6 +66,28 @@ The engine can already download these videos, but its rules were made for Shorts
 - [x] A dubbed regular video is saved with its original audio
 - [x] A download that cannot fit is refused before it starts
 - [x] The sample Reel and Short give the same files as 0.0.2
+
+## 0.1.1: Three small fixes
+
+**Goal:** the app never blames the wrong thing, never mistakes something else for a saved video, and gives update advice that works.
+
+These were found while testing 0.0.2 and 0.1.0, and approved from the [open items](retrospective.md#open-items).
+
+| Fix | Before | After |
+| --- | --- | --- |
+| 1. Lost connection while checking a Facebook video | Quietly saves AV1 instead of H.264, or says that no video was found | Says that the connection failed, and saves nothing |
+| 2. Empty file or folder with the name of the video | Counts as already saved | An empty file is replaced. A folder is reported before anything is downloaded |
+| 3. Update advice | Suggests a command that does nothing for a version installed by its tag | One command that works for every install made with `uv` |
+
+**Not included:** trying again after a lost connection while reading a Facebook page. That stays in Phase 2.
+
+**Done when**
+
+- [ ] A refused, broken, silent or untrusted connection during the check is reported as such, with the cause under `--verbose`
+- [ ] A file that the site refuses or that cannot be read is still left out, and the next best one is used
+- [ ] An empty file is replaced without `--overwrite`, and a real one is still skipped offline
+- [ ] The update command moves both a tagged and an untagged install to the newest version
+- [ ] The sample videos give the same files as 0.1.0
 
 ## Phase 2: Reliability
 
