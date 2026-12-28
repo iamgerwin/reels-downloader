@@ -20,7 +20,7 @@ Mobile links and extra tracking parameters are fine. If a YouTube link also name
 Quality refers to the **short side** of the video, so a portrait 720p video is 720x1280 and a landscape one is 1280x720. Wide films on YouTube keep the full width and are less high, so 720p can be 1280x546. This is the same version that YouTube calls 720p.
 
 - If the requested size does not exist, the closest suitable one is saved and the app tells you. This is common on Facebook. For example, asking for 480p may give you 540p or 360p.
-- Videos are never enlarged.
+- Videos are never enlarged. Old YouTube videos may only exist in 240p or 360p.
 - H.264 is preferred because it plays almost everywhere. Facebook's 1080p, and the 540p you may get when asking for 480p, usually come only as AV1 or VP9, which some older players and editors cannot open. If that is a problem, use `-q 720`.
 
 ## Files

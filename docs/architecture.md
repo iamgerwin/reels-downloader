@@ -120,7 +120,7 @@ Each retry starts again from reading formats, because a 403 needs a fresh set of
 
 - All three worked over IPv4 when tested separately. `web_embedded` only works for videos that allow embedding.
 - If all three fail, stop sending YouTube requests for the rest of the batch and suggest trying again later. A blocked address can stay blocked for 20 minutes or more, and further requests may prolong it.
-- If YouTube offers only its basic 360p file (format `18`) when more was requested, that counts as a failed attempt. It is never saved, because nothing in that response shows whether the audio is a dub.
+- If YouTube offers only its basic 360p file (format `18`), that counts as a failed attempt. That file is never used, because nothing in the response shows whether its audio is a dub. If other formats have both video and sound, it is simply left out. This matters for old videos, where it is as large as the best proper version.
 - Facebook retries network errors only. A login or "not available" response fails immediately.
 - Cookies are never used unless requested on the command line.
 

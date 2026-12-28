@@ -203,19 +203,35 @@ def test_only_youtube_is_forced_to_ipv4(fake, tmp_path, monkeypatch):
     assert "source_address" not in fake.options
 
 
-def test_limited_youtube_response_is_refused(fake, tmp_path):
-    fake.formats = [
-        {
-            **VIDEO,
-            "format_id": "18",
-            "acodec": "mp4a",
-            "width": 360,
-            "height": 640,
-            "language": "ar",
-        }
-    ]
+BASIC = {**VIDEO, "format_id": "18", "acodec": "mp4a", "width": 360, "height": 640, "tbr": 9000}
+
+
+@pytest.mark.parametrize("others", [[], [AUDIO], [VIDEO]])
+def test_limited_youtube_response_is_refused(fake, tmp_path, others):
+    """The basic file may be a dub, so it cannot fill in for missing video or audio."""
+    fake.formats = [{**BASIC, "language": "ar"}, *others]
     with pytest.raises(ReelsError, match="limited 360p version"):
         run(SHORT, tmp_path)
+
+
+def test_old_video_uses_the_proper_tracks_and_not_the_basic_file(fake, tmp_path, load_formats):
+    fake.formats = load_formats("youtube_old")
+    result = run(SHORT, tmp_path, dry_run=True)
+    assert result.path.name == "youtube_5DKndqOJ0c4_240p.mp4"
+    assert result.selection.codec == "H.264"
+    assert result.selection.video["format_id"] == "133"
+    assert result.selection.audio["format_id"] == "140"
+
+
+def test_silent_old_video_is_not_mistaken_for_a_limited_response(fake, tmp_path):
+    fake.formats = [{**BASIC, "acodec": "none"}, {**VIDEO, "width": 360, "height": 640}]
+    result = run(SHORT, tmp_path, dry_run=True)
+    assert (result.selection.video["format_id"], result.selection.has_audio) == ("136", False)
+
+
+def test_the_basic_file_rule_is_only_for_youtube(fake, tmp_path):
+    fake.formats = [BASIC]
+    assert run(REEL, tmp_path, dry_run=True).selection.video["format_id"] == "18"
 
 
 @pytest.mark.parametrize(

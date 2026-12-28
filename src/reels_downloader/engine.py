@@ -159,13 +159,24 @@ def _probe_unknown(available: list[formats.Format]) -> dict[str, Any]:
     return probed
 
 
-def _is_limited(link: VideoLink, selection: Selection, quality: int) -> bool:
-    """YouTube sometimes offers only a 360p file whose language cannot be trusted."""
-    return (
-        link.platform is Platform.YOUTUBE
-        and selection.video["format_id"].split("-")[0] == _LIMITED_FORMAT
-        and selection.quality < quality
-    )
+def _without_limited(available: list[formats.Format]) -> list[formats.Format]:
+    """Drop YouTube's basic 360p file, whose language cannot be trusted (decision 33).
+
+    Raises ReelsError if it is the only source of video or sound, which happens when YouTube
+    limits a connection.
+    """
+    basic = [f for f in available if f["format_id"].split("-")[0] == _LIMITED_FORMAT]
+    others = [f for f in available if f not in basic]
+    for kind in ("vcodec", "acodec"):
+        if any(_has(f, kind) for f in basic) and not any(_has(f, kind) for f in others):
+            raise ReelsError(
+                "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
+            )
+    return others
+
+
+def _has(fmt: formats.Format, kind: str) -> bool:
+    return fmt.get(kind) not in (None, "none")
 
 
 def _check_video(link: VideoLink, info: dict[str, Any]) -> None:
@@ -199,14 +210,12 @@ def download(
     def choose(context: dict[str, Any]) -> Iterator[dict[str, Any]]:
         nonlocal chosen
         available = list(context["formats"])
+        if link.platform is Platform.YOUTUBE:
+            available = _without_limited(available)
         measure = _MEASURES[link.platform]
         chosen = formats.select(available, quality, _probe_unknown(available), measure)
         if chosen is None:
             return
-        if _is_limited(link, chosen, quality):
-            raise ReelsError(
-                "YouTube only offered a limited 360p version, which may be dubbed. Try again later."
-            )
         target = folder / file_name(link, chosen.quality)
         if not overwrite and target.exists():
             raise _AlreadySaved(target)
