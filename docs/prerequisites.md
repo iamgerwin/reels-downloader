@@ -17,10 +17,10 @@ sudo apt install ffmpeg
 
 Notes:
 
-- **ffmpeg is mandatory.** Without it, the test Short was selected at 360p with an Arabic dub, and only a warning was shown. The app must refuse to start if ffmpeg is missing.
-- **Node must be enabled explicitly**, because `yt-dlp` only turns on Deno by default. The app will do this.
+- **ffmpeg is mandatory.** Without it, the test Short was selected at 360p with an Arabic dub, and only a warning was shown. The app does not start if ffmpeg is missing.
+- **Node must be enabled explicitly**, because `yt-dlp` only turns on Deno by default. The app does this.
 - **Bun is not a substitute.** `yt-dlp` has deprecated it and supports versions only up to 1.3.14.
-- **IPv4 is recommended for YouTube.** IPv6 requests were blocked during testing while IPv4 worked. The app will choose IPv4 automatically.
+- **IPv4 is recommended for YouTube.** IPv6 requests were blocked during testing while IPv4 worked. The app chooses IPv4 automatically.
 - `yt-dlp`, `yt-dlp-ejs` and `curl_cffi` are Python dependencies and install with the app.
 
 ## Do I need an account?
@@ -37,7 +37,7 @@ Notes:
 
 ### If a login is needed (Phase 2)
 
-The app will never ask for or store a password. It reuses a session from a browser where you are already signed in:
+This is planned and not available yet. The app will never ask for or store a password. It will reuse a session from a browser where you are already signed in:
 
 ```bash
 reels-dl --cookies-from-browser firefox URL

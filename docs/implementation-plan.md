@@ -1,6 +1,6 @@
 # Implementation plan
 
-The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1. Each phase ends in a usable, tested state.
+The [decisions](decisions.md) are approved and the design has been [tested twice](research.md). Phase 1 is released as 0.0.1, with fixes in 0.0.2. Phase 2 is next. Each phase ends in a usable, tested state.
 
 ## Before Phase 1 (done)
 
@@ -78,7 +78,7 @@ The user guide and first tagged release were planned here and were completed wit
 | Level | Covers | Network |
 | --- | --- | --- |
 | Unit | Links, quality selection, file names, error mapping | No |
-| Integration | Retries, merging and verification with a fake extractor and tiny local media | No |
+| Integration | Merging and verification with a fake extractor and tiny local media; broken downloads with the real `yt-dlp` downloader and a local server | No |
 | Live | Sample links on both sites | Yes, manual or scheduled |
 
 Live tests can fail because of site changes or blocked CI addresses, so they must not block merges.

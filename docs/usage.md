@@ -1,6 +1,6 @@
 # User guide
 
-For installation, see the [README](../README.md#install).
+To install or update the app, see the [README](../README.md#install).
 
 ## Supported links
 
@@ -25,7 +25,7 @@ Quality refers to the **short side** of the video, so a portrait 720p video is 7
 
 Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was actually saved. For example: `youtube_5DKndqOJ0c4_720p.mp4`.
 
-- If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Use `--overwrite` to download it again.
+- If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Share links are the exception, because the app first has to look up which video they lead to. Use `--overwrite` to download it again.
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
 - If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
@@ -62,6 +62,18 @@ If `HTTPS_PROXY` is set, every request goes through it. HTTP proxies are support
 
 Special characters in a proxy password must be encoded. For example, write `/` as `%2F`, `#` as `%23`, `?` as `%3F` and `\` as `%5C`.
 
+## Limitations
+
+- If YouTube blocks the connection (HTTP 403), the app reports it but does not try again by itself.
+- Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
+- Videos are downloaded one at a time.
+- Only the download itself continues after a break. If the connection fails while opening a Facebook page, run the command again.
+- Share links do not work through SOCKS proxies.
+- `fb.watch` links often lead to a login page. The full link works better.
+- The app has only been tested on Linux.
+
+The [plan](implementation-plan.md) shows which of these come next.
+
 ## Troubleshooting
 
 Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
@@ -71,7 +83,7 @@ Start with `reels-dl --doctor`, which shows what is installed and what is missin
 | `The connection to YouTube failed` (or Facebook) | Check your internet connection and any proxy settings, then run the same command again. Files that are already saved are skipped. |
 | `The secure connection to YouTube could not be verified` (or Facebook) | Check the date and time on your computer. Some proxies and security software also cause this by inspecting connections. |
 | `The proxy setting is not a valid address` | Check `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`. See [Proxies](#proxies) for passwords with special characters. |
-| `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, update the app. |
+| `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, [update the app](../README.md#update). |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |
 | `Node.js 22+ or Deno 2.3+ is required` | Install either one. Bun does not work. |

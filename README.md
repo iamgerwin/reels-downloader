@@ -22,8 +22,10 @@ $ reels-dl "https://www.youtube.com/shorts/5DKndqOJ0c4" "https://www.facebook.co
 - **480p, 720p or 1080p**, with 720p as the default
 - **Original audio**, not an automatic dub
 - **Checked files:** size, audio and duration are verified before a file is saved
+- **Safe to repeat:** videos already saved at the quality you ask for are skipped, even offline
+- **Handles short breaks:** an interrupted download continues where it stopped
 
-> This is an early release. See the [known limitations](CHANGELOG.md#known-limitations) and the [plan](docs/implementation-plan.md) for what comes next.
+> This is an early release. See the [limitations](docs/usage.md#limitations) and the [plan](docs/implementation-plan.md) for what comes next.
 
 ## Install
 
@@ -43,7 +45,7 @@ reels-dl --doctor
 
 The last command checks that everything is ready. The app has only been tested on Linux. On macOS, `brew install ffmpeg` provides ffmpeg.
 
-To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.2`.
+To stay on this exact version, add its tag: `git+https://github.com/iamgerwin/reels-downloader@v0.0.2`. To move to a newer one later, see [Update](#update).
 
 ## Use
 
@@ -66,7 +68,7 @@ Keep links in quotes, because some contain characters your shell treats speciall
 | `-v`, `--verbose` | off | Show detailed logs |
 | `--version` | | Show the version |
 
-The [user guide](docs/usage.md) covers supported links, how quality is chosen, use in scripts, and troubleshooting.
+The [user guide](docs/usage.md) covers supported links, how quality is chosen, use in scripts, proxies, limitations and troubleshooting.
 
 ## Update
 
@@ -75,6 +77,8 @@ YouTube and Facebook change often. If downloads start failing, update first:
 ```bash
 uv tool upgrade reels-downloader
 ```
+
+If you installed a version by its tag, this command does nothing. Run the [install command](#install) again without the tag instead.
 
 ## Develop
 

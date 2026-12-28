@@ -11,6 +11,7 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Retry connection errors while reading a Facebook page | Only the download itself is retried, so a short break at the start still fails the video | Phase 2 |
 | Say so when the connection is lost while checking Facebook's H.264 file | The app quietly falls back to AV1, or reports that no video was found | Proposed |
 | Do not count an empty file, or a folder, as a saved video | Only the name is checked | Proposed |
+| Correct the update advice in the app's HTTP 403 message | It suggests `uv tool upgrade`, which does nothing for a version installed by its tag | Proposed |
 | Run both sites side by side | Most of the waiting is for the network | Phase 2 |
 | Scheduled check against live videos | One day of testing says nothing about next month | Phase 3 |
 | `--log-file` option with timestamps | Logs for this review had to be captured by hand | Proposed |
@@ -37,6 +38,20 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | A Short has one audio language, not marked as original | Accepts it, since there is no other to confuse it with | Seen in real use |
 | YouTube returns incomplete page data | `yt-dlp` reads it again. The warning shows only with `-v` | Seen in real use |
 | Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | Tested |
+
+## 2026-12-28: release of 0.0.2
+
+**What went well:** the tag was only created after CI passed on `main`, and the published version was installed and tried as a new user would.
+
+**What went wrong**
+
+| Problem | Cause |
+| --- | --- |
+| The README had the new version number, but nothing about what had changed | The release steps only mentioned the version tag |
+| It advised `uv tool upgrade`, which does nothing for a version installed by its tag | Installing was tested, updating was not |
+| Some docs still described finished work as planned | Only the files touched by each fix were checked |
+
+**What to improve:** compare all docs with the release before tagging, and try the update steps too. The [release steps](README.md#making-a-release) now include the first, and a test checks the version tag and the options.
 
 ## 2026-12-28: review of 0.0.2
 
