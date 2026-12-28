@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import certifi
 
@@ -17,6 +19,32 @@ from .proxy import https_proxy
 
 # yt-dlp's name for each supported runtime, with the oldest version it accepts.
 _RUNTIMES = {"deno": (2, 3), "node": (22, 0)}
+
+_PROBE_TIMEOUT = 60  # seconds
+# ffprobe's error codes for a lost connection: its own "End of file" and the system's codes.
+_NETWORK_CODES = {
+    -541478725,
+    -errno.EIO,
+    -errno.EPIPE,
+    -errno.ECONNABORTED,
+    -errno.ECONNREFUSED,
+    -errno.ECONNRESET,
+    -errno.EHOSTUNREACH,
+    -errno.ENETDOWN,
+    -errno.ENETUNREACH,
+    -errno.ETIMEDOUT,
+}
+# A connection that breaks later is reported as invalid data. Only the messages show the reason.
+_INVALID_DATA = -1094995529
+_NETWORK_MESSAGE = re.compile(r"^\[(?:tcp|tls|https|httpproxy) @.*", re.MULTILINE)
+
+
+class ConnectionLost(ReelsError):
+    """A link could not be reached safely, so nothing is known about the video behind it."""
+
+    def __init__(self, cause: str, *, untrusted: bool = False) -> None:
+        super().__init__(f"ffprobe: {cause}")
+        self.untrusted = untrusted
 
 
 def _install_hint(linux: str, mac: str, windows: str) -> str:
@@ -70,8 +98,24 @@ def check_prerequisites() -> dict[str, str]:
     return runtimes
 
 
+def _check_connection(error: dict[str, Any], messages: str) -> None:
+    """Raise ConnectionLost if ffprobe failed because of the network.
+
+    Any other failure, such as an HTTP 403, means that the site did answer. The messages can
+    contain a signed link, so only ffprobe's short description is kept.
+    """
+    network = " ".join(_NETWORK_MESSAGE.findall(messages))
+    if error["code"] in _NETWORK_CODES or (error["code"] == _INVALID_DATA and network):
+        if "certificate" in network.lower():
+            raise ConnectionLost("the certificate is not trusted", untrusted=True)
+        raise ConnectionLost(f"the connection was lost ({error['string']})")
+
+
 def probe(source: str | Path) -> MediaInfo:
-    """Read the size, codec and audio of a local file or an HTTPS link."""
+    """Read the size, codec and audio of a local file or an HTTPS link.
+
+    Raises ConnectionLost if a link could not be reached, and ReelsError for anything else.
+    """
     environment = dict(os.environ)
     # Always read the file as MP4. If ffprobe guessed the type, a playlist posing as a
     # video could make it open other files or links.
@@ -86,6 +130,7 @@ def probe(source: str | Path) -> MediaInfo:
         if proxy := https_proxy(source):
             environment["http_proxy"] = proxy
     command += [
+        "-show_error",
         "-show_entries",
         "stream=codec_type,codec_name,width,height:format=duration",
         "-of",
@@ -94,9 +139,11 @@ def probe(source: str | Path) -> MediaInfo:
     ]
     try:
         done = subprocess.run(
-            command, capture_output=True, text=True, timeout=60, check=True, env=environment
+            command, capture_output=True, text=True, timeout=_PROBE_TIMEOUT, env=environment
         )
         data = json.loads(done.stdout)
+        if isinstance(source, str) and "error" in data:
+            _check_connection(data["error"], done.stderr)
         video = next(s for s in data["streams"] if s["codec_type"] == "video")
         duration = data.get("format", {}).get("duration")
         return MediaInfo(
@@ -106,7 +153,9 @@ def probe(source: str | Path) -> MediaInfo:
             has_audio=any(s["codec_type"] == "audio" for s in data["streams"]),
             duration=float(duration) if duration else None,
         )
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, StopIteration):
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, StopIteration) as error:
+        if isinstance(source, str) and isinstance(error, subprocess.TimeoutExpired):
+            raise ConnectionLost(f"no answer within {_PROBE_TIMEOUT} seconds") from None
         # Deliberately generic: ffprobe's own message can contain a signed link.
         raise ReelsError("ffprobe could not read the video.") from None
 

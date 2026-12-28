@@ -144,6 +144,8 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 Connection problems are the exception. `yt-dlp` keeps the original error, so they are recognised by type and not by text. Only a download that keeps breaking has to be recognised by its text, because no cause is kept there.
 
+`ffprobe` runs as a separate program, so its error codes are used instead. The one exception is a connection that breaks after it was opened: `ffprobe` reports that as invalid data, and only the source of its messages (`tcp`, `tls`, `https`) shows that the network was the cause. If the connection is lost during this check, the video fails instead of falling back to another format. A file that the site refuses, or that is not a video, is still left out.
+
 The technical cause of any failure is shown with `--verbose`, with links redacted.
 
 | Observed message | Category | What the app should say |

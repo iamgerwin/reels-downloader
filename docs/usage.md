@@ -72,7 +72,7 @@ Special characters in a proxy password must be encoded. For example, write `/` a
 - Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
 - Videos are downloaded one at a time, and playlists and channels are not supported.
 - The largest size is 1080p, even if YouTube offers more.
-- Only the download itself continues after a break. If the connection fails while opening a Facebook page, run the command again.
+- Only the download itself continues after a break. If the connection fails while a Facebook video is being looked up, run the command again.
 - Share links do not work through SOCKS proxies.
 - `fb.watch` links often lead to a login page. The full link works better.
 - The app has only been tested on Linux.

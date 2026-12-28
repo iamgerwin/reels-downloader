@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Say so when the connection is lost while a Facebook video is being checked. Before, the app could quietly save an AV1 file instead of H.264, or claim that no video was found.
+
 ## [0.1.0] - 2026-12-28
 
 Regular YouTube videos now work as well as Shorts. For what the app cannot do yet, see the [limitations](docs/usage.md#limitations).

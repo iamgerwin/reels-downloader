@@ -150,12 +150,20 @@ def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     return text.strip() or "The download failed."
 
 
-def _probe_unknown(available: list[formats.Format]) -> dict[str, Any]:
+def _probe_unknown(link: VideoLink, available: list[formats.Format]) -> dict[str, Any]:
+    """Read the formats whose size the site does not give.
+
+    Raises ReelsError if the connection is lost. Leaving a format out for that reason would
+    quietly save a different one, or claim that there is no video.
+    """
     probed = {}
     for fmt in available:
         if formats.needs_probe(fmt) and str(fmt.get("url", "")).startswith("https://"):
             try:
                 probed[fmt["format_id"]] = media.probe(fmt["url"])
+            except media.ConnectionLost as lost:
+                message = connection_problem(link.platform, untrusted=lost.untrusted)
+                raise ReelsError(message) from lost
             except ReelsError:
                 continue  # unreadable formats are simply not offered
     return probed
@@ -229,7 +237,7 @@ def download(
         if link.platform is Platform.YOUTUBE:
             available = _without_limited(available)
         measure = _MEASURES[link.platform]
-        chosen = formats.select(available, quality, _probe_unknown(available), measure)
+        chosen = formats.select(available, quality, _probe_unknown(link, available), measure)
         if chosen is None:
             return
         target = folder / file_name(link, chosen.quality)

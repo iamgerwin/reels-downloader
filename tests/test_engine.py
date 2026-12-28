@@ -17,7 +17,7 @@ from yt_dlp.networking.exceptions import (
 )
 from yt_dlp.utils import DownloadError
 
-from reels_downloader import engine
+from reels_downloader import engine, media
 from reels_downloader.models import Platform, ReelsError, Status, VideoLink
 
 SHORT = VideoLink(Platform.YOUTUBE, "5DKndqOJ0c4")
@@ -359,6 +359,42 @@ def test_connection_problems_are_explained(fake, tmp_path, cause, shown):
     with pytest.raises(ReelsError, match=shown) as caught:
         run(REEL, tmp_path)
     assert str(cause) not in str(caught.value)
+
+
+HD = {"format_id": "hd", "url": "https://x.fbcdn.net/v.mp4?oh=SECRET", "protocol": "https"}
+AV1 = {**VIDEO, "format_id": "av1", "vcodec": "av01", "acodec": "mp4a.40.2"}
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("others", [[], [AV1]])
+@pytest.mark.parametrize(
+    ("untrusted", "shown"),
+    [(False, "The connection to Facebook failed"), (True, "The secure connection to Facebook")],
+)
+def test_lost_connection_during_the_check_is_never_hidden(
+    fake, tmp_path, monkeypatch, others, dry_run, untrusted, shown
+):
+    """It would otherwise save AV1 without a word, or claim that there is no video."""
+
+    def probe(_):
+        raise media.ConnectionLost("Connection refused", untrusted=untrusted)
+
+    monkeypatch.setattr(engine.media, "probe", probe)
+    fake.formats = [HD, *others]
+    with pytest.raises(ReelsError, match=shown) as caught:
+        run(REEL, tmp_path, dry_run=dry_run)
+    assert "Connection refused" in str(caught.value.__cause__)
+    assert fake.downloads == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_format_that_cannot_be_read_is_left_out(fake, tmp_path, monkeypatch):
+    def probe(_):
+        raise ReelsError("ffprobe could not read the video.")
+
+    monkeypatch.setattr(engine.media, "probe", probe)
+    fake.formats = [HD, AV1]
+    assert run(REEL, tmp_path, dry_run=True).selection.video["format_id"] == "av1"
 
 
 @pytest.mark.parametrize(
