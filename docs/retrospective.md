@@ -9,10 +9,8 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Item | Why | Status |
 | --- | --- | --- |
 | Retry connection errors while reading a Facebook page | Only the download itself is retried, so a short break at the start still fails the video | Phase 2 |
-| Say so when the connection is lost while checking Facebook's H.264 file | The app quietly falls back to AV1, or reports that no video was found | Proposed |
-| Do not count an empty file, or a folder, as a saved video | Only the name is checked | Proposed |
-| Correct the update advice in the app's HTTP 403 message | It suggests `uv tool upgrade`, which does nothing for a version installed by its tag | Proposed |
 | Run both sites side by side | Most of the waiting is for the network | Phase 2 |
+| Say so when Facebook refuses its H.264 file (HTTP 403 or 503) | The app still quietly uses the next best file, usually AV1. Only a lost connection is reported | Proposed |
 | Scheduled check against live videos | One day of testing says nothing about next month | Phase 3 |
 | `--log-file` option with timestamps | Logs for this review had to be captured by hand | Proposed |
 | Remember when the requested quality does not exist | Would let a 540p file saved for a 480p request be skipped offline too | Proposed |
@@ -30,10 +28,14 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Different size is saved, site is unreachable | Fails, because the available sizes are unknown | Known limit |
 | Share link, site is unreachable | Fails, because the video ID is unknown | Known limit |
 | A file has the right name but was damaged or replaced later | Trusts the name. `--overwrite` downloads it again | Assumption |
+| An empty file has the right name | Replaces it, also without `--overwrite` | Tested |
+| A folder has the right name | Fails before the download and leaves the folder alone | Tested |
 | Connection breaks during a download | Continues where it stopped, up to 3 times | Tested |
 | The site does not support continuing | `yt-dlp` starts the file again | Tested |
 | A signed media link expires during a long download | Reports a 403 without trying further. Running the command again gets a new link | Tested, except the new link |
 | A piece of a segmented video is missing | Fails and saves nothing | Tested |
+| Connection is lost while a Facebook file is being checked | Fails and says why, even if another format could be read. A silent server takes up to 60 seconds | Tested |
+| ffmpeg is built with OpenSSL, as on macOS | Recognises the same connection problems | Tested only with made-up messages |
 | The certificate is not trusted | Never accepts it, and says why. Tries once, except for YouTube pages, which `yt-dlp` tries 8 times | Tested |
 | The proxy setting is not a valid address | Refuses it before contacting the site, and never quotes it | Tested |
 | The server stops answering during a download | Says so and tries again, then gives up after about 90 seconds | Tested |
@@ -44,6 +46,26 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | A video is too large for the disk | Refuses it before the download starts, if the site gives the size | Tested |
 | Something else fills the disk during a download | Fails and removes the partial file | Tested only with a file size limit |
 | Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | Tested |
+
+## 2026-12-28: fixes for 0.1.1
+
+Three known problems, fixed in [0.1.1](../CHANGELOG.md). Each was first reproduced with 0.1.0 and a local server, and the same script was then run against the fix.
+
+**What went well**
+
+- Looking at what `ffprobe` really reports came before the fix. It gives the same "invalid data" for a broken connection and for a file that is not a video, so its error code alone was not enough.
+- A test with a proxy that hangs up found a kind of failure that the first version of the fix missed.
+- Three update commands were tried on a tagged and an untagged install. The plain install command, which the README suggested for tagged versions, updates the app but can keep an old `yt-dlp`.
+
+**What went wrong**
+
+| Problem | Cause |
+| --- | --- |
+| The README did not show a regular YouTube link in its example, or say which links work | It was compared with the changes of a release, not read as a whole |
+
+**What to keep:** running one script against the old and the new version.
+
+**What to improve:** read the README from top to bottom before a release, as someone who has never seen the app.
 
 ## 2026-12-28: regular YouTube videos
 

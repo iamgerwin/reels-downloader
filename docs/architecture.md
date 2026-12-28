@@ -24,6 +24,8 @@ File names contain the quality that was actually saved, which is normally known 
 
 If a different size was saved, such as 540p for a 480p request, the app still has to read the formats before it can skip the video.
 
+Only a file with something in it counts. An empty one is replaced, because there is nothing to lose. A folder with that name is never touched: the video fails before the download starts. The content of a file is not checked again.
+
 ### One pass only
 
 Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.
@@ -144,6 +146,8 @@ One worker per platform by default, so YouTube and Facebook run side by side whi
 
 Connection problems are the exception. `yt-dlp` keeps the original error, so they are recognised by type and not by text. Only a download that keeps breaking has to be recognised by its text, because no cause is kept there.
 
+`ffprobe` runs as a separate program, so its error codes are used instead. The one exception is a connection that breaks after it was opened: `ffprobe` reports that as invalid data, and only the source of its messages (`tcp`, `tls`, `https`) shows that the network was the cause. If the connection is lost during this check, the video fails instead of falling back to another format. A file that the site refuses, or that is not a video, is still left out.
+
 The technical cause of any failure is shown with `--verbose`, with links redacted.
 
 | Observed message | Category | What the app should say |
@@ -198,7 +202,7 @@ tests/
 
 ```bash
 uv tool install git+https://github.com/iamgerwin/reels-downloader
-uv tool upgrade reels-downloader
+uv tool install --upgrade git+https://github.com/iamgerwin/reels-downloader
 ```
 
-`yt-dlp` gets a minimum version but no maximum, so upgrading the app also picks up extractor fixes. An app installed by its version tag is not upgraded; it has to be installed again without the tag. A lock file keeps development and CI repeatable.
+`yt-dlp` gets a minimum version but no maximum, so updating the app also picks up extractor fixes. The second command is the one the app and the docs suggest, because it updates both the app and `yt-dlp` for every install. The shorter `uv tool upgrade` leaves an app installed by its version tag as it is, and a plain install without `--upgrade` keeps an old `yt-dlp`. A lock file keeps development and CI repeatable.

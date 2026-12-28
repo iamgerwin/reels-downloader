@@ -2,6 +2,7 @@
 
 import http.server
 import shutil
+import socket
 import ssl
 import subprocess
 import threading
@@ -10,6 +11,8 @@ import pytest
 
 from reels_downloader import media
 from reels_downloader.models import ReelsError
+
+INVALID, NOT_BUILT_IN = -1094995529, -1330794744  # ffprobe's error codes
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is not installed")
 
@@ -40,12 +43,25 @@ def server(tmp_path, video):
         def log_message(self, *_):
             pass
 
+        def do_GET(self):
+            if self.path not in ("/broken.mp4", "/silent.mp4"):
+                return super().do_GET()
+            self.send_response(200)
+            self.send_header("Content-Length", str(video.stat().st_size))
+            self.end_headers()
+            if self.path == "/broken.mp4":
+                self.wfile.write(video.read_bytes()[:20])
+            else:
+                stopped.wait(20)
+
+    stopped = threading.Event()
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate, key)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as running:
         running.socket = context.wrap_socket(running.socket, server_side=True)
         threading.Thread(target=running.serve_forever, daemon=True).start()
         yield f"https://localhost:{running.server_port}/video.mp4", certificate
+        stopped.set()
         running.shutdown()
 
 
@@ -56,14 +72,77 @@ def test_reads_a_local_file(video):
 
 
 def test_untrusted_certificate_is_refused(server):
-    with pytest.raises(ReelsError):
+    with pytest.raises(media.ConnectionLost) as caught:
         media.probe(server[0])
+    assert caught.value.untrusted
 
 
 def test_trusted_certificate_is_accepted(server, monkeypatch):
     url, certificate = server
     monkeypatch.setattr(media.certifi, "where", lambda: str(certificate))
     assert media.probe(url).width == 72
+
+
+@pytest.mark.parametrize(
+    ("name", "lost"),
+    [("broken.mp4", True), ("silent.mp4", True), ("missing.mp4", False), ("text.mp4", False)],
+)
+def test_lost_connection_is_told_apart_from_a_bad_file(server, tmp_path, monkeypatch, name, lost):
+    url, certificate = server
+    (tmp_path / "text.mp4").write_text("<html>not a video</html>" * 50)
+    monkeypatch.setattr(media.certifi, "where", lambda: str(certificate))
+    monkeypatch.setattr(media, "_PROBE_TIMEOUT", 2)
+    with pytest.raises(ReelsError) as caught:
+        media.probe(url.replace("video.mp4", name))
+    assert isinstance(caught.value, media.ConnectionLost) is lost
+    assert not getattr(caught.value, "untrusted", False)
+
+
+@pytest.mark.parametrize("reads_first", [True, False])
+def test_proxy_that_hangs_up_is_a_lost_connection(monkeypatch, reads_first):
+    """Reading the request first gives "End of file", and not reading it a reset connection."""
+
+    def hang_up():
+        connection = proxy.accept()[0]
+        if reads_first:
+            connection.recv(4096)
+        connection.close()
+
+    with socket.create_server(("127.0.0.1", 0)) as proxy:
+        threading.Thread(target=hang_up, daemon=True).start()
+        monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{proxy.getsockname()[1]}")
+        with pytest.raises(media.ConnectionLost):
+            media.probe("https://x.fbcdn.net/v.mp4")
+
+
+@pytest.mark.parametrize(
+    ("code", "message", "expected"),
+    [
+        (-5, "[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed", (True, True)),
+        (INVALID, "[tls @ 0x1] error:0A000126:SSL routines::unexpected eof", (True, False)),
+        (-5, "[tcp @ 0x1] Failed\nhttps://x/certificate.mp4: Input/output error", (True, False)),
+        (INVALID, "[mov,mp4 @ 0x1] no moov\nhttps://x/v.mp4: Invalid data", (False, False)),
+        (NOT_BUILT_IN, "https://x/v.mp4: Protocol not found", (False, False)),
+    ],
+)
+def test_other_builds_of_ffprobe(monkeypatch, code, message, expected):
+    """Some use OpenSSL, which words its messages differently, or have no HTTPS at all."""
+    output = f'{{"error": {{"code": {code}, "string": "x"}}}}'
+    done = subprocess.CompletedProcess([], 1, stdout=output, stderr=message)
+    monkeypatch.setattr(media.subprocess, "run", lambda *_, **__: done)
+    with pytest.raises(ReelsError) as caught:
+        media.probe("https://x.fbcdn.net/v.mp4")
+    lost = isinstance(caught.value, media.ConnectionLost)
+    assert (lost, getattr(caught.value, "untrusted", False)) == expected
+
+
+def test_disk_error_is_not_a_connection_problem(tmp_path, monkeypatch):
+    output = '{"error": {"code": -5, "string": "Input/output error"}}'
+    done = subprocess.CompletedProcess([], 1, stdout=output, stderr="")
+    monkeypatch.setattr(media.subprocess, "run", lambda *_, **__: done)
+    with pytest.raises(ReelsError) as caught:
+        media.probe(tmp_path / "video.mp4")
+    assert not isinstance(caught.value, media.ConnectionLost)
 
 
 def test_remote_check_uses_the_proxy_without_exposing_it(monkeypatch):
@@ -104,7 +183,7 @@ def test_playlist_posing_as_a_video_is_refused(tmp_path, video, text):
 def test_error_does_not_repeat_the_link():
     with pytest.raises(ReelsError) as caught:
         media.probe("https://127.0.0.1:9/video.mp4?sig=SECRET")
-    assert "SECRET" not in str(caught.value)
+    assert "SECRET" not in f"{caught.value} {caught.value.__cause__}"
 
 
 @pytest.mark.parametrize(

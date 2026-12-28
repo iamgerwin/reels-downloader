@@ -42,6 +42,7 @@ Decisions 1-11 were approved on 2026-12-28. Decisions 13-19 come from that appro
 | 34 | Accept `watch` and `live` links, but only ever take the one video | A link copied while a playlist plays names both; downloading hundreds of videos by surprise would be worse than ignoring the list | Accepted |
 | 35 | Compare the expected size with the free space before downloading | Regular videos can need tens of gigabytes, and merging needs the space twice | Accepted |
 | 36 | Release this as 0.1.0 | A new kind of video is more than a fix | Accepted |
+| 37 | Fail if the connection is lost while checking a Facebook file, instead of using the next best one | The fallback is saved under the same name, so a short break would leave an AV1 file that later runs skip | Accepted |
 
 ## Open questions
 

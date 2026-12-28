@@ -10,6 +10,9 @@ from typing import Any
 QUALITIES = (480, 720, 1080)
 DEFAULT_QUALITY = 720
 
+# "uv tool upgrade" does nothing for a version installed by its tag. This works for every install.
+UPDATE_COMMAND = "uv tool install --upgrade git+https://github.com/iamgerwin/reels-downloader"
+
 
 class ReelsError(Exception):
     """A problem with one link, worded for the person running the command."""

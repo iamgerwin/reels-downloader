@@ -18,6 +18,7 @@ from yt_dlp.utils import YoutubeDLError
 
 from . import formats, media
 from .models import (
+    UPDATE_COMMAND,
     Platform,
     ReelsError,
     Result,
@@ -117,6 +118,11 @@ def file_name(link: VideoLink, quality: int) -> str:
     return f"{link.platform}_{link.id}_{quality}p.mp4"
 
 
+def _is_saved(path: Path) -> bool:
+    """True if a video is already there. An empty file is not one, so it is simply replaced."""
+    return path.is_file() and path.stat().st_size > 0
+
+
 def _is_connection_problem(text: str, cause: object) -> bool:
     if isinstance(cause, TransportError):
         return True
@@ -136,8 +142,8 @@ def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     if any("HTTP Error 403" in cause for cause in causes):
         return (
             f"{link.platform.label} refused the connection (HTTP 403). This is often "
-            "temporary: wait 20 minutes or more, then try again. If it continues, update with: "
-            "uv tool upgrade reels-downloader"
+            "temporary: wait 20 minutes or more, then try again. If it continues, update with:\n"
+            f"{UPDATE_COMMAND}"
         )
     if nothing_found:
         return "No downloadable video was found."
@@ -150,12 +156,20 @@ def _explain(link: VideoLink, error: Exception, messages: Iterable[str]) -> str:
     return text.strip() or "The download failed."
 
 
-def _probe_unknown(available: list[formats.Format]) -> dict[str, Any]:
+def _probe_unknown(link: VideoLink, available: list[formats.Format]) -> dict[str, Any]:
+    """Read the formats whose size the site does not give.
+
+    Raises ReelsError if the connection is lost. Leaving a format out for that reason would
+    quietly save a different one, or claim that there is no video.
+    """
     probed = {}
     for fmt in available:
         if formats.needs_probe(fmt) and str(fmt.get("url", "")).startswith("https://"):
             try:
                 probed[fmt["format_id"]] = media.probe(fmt["url"])
+            except media.ConnectionLost as lost:
+                message = connection_problem(link.platform, untrusted=lost.untrusted)
+                raise ReelsError(message) from lost
             except ReelsError:
                 continue  # unreadable formats are simply not offered
     return probed
@@ -229,11 +243,13 @@ def download(
         if link.platform is Platform.YOUTUBE:
             available = _without_limited(available)
         measure = _MEASURES[link.platform]
-        chosen = formats.select(available, quality, _probe_unknown(available), measure)
+        chosen = formats.select(available, quality, _probe_unknown(link, available), measure)
         if chosen is None:
             return
         target = folder / file_name(link, chosen.quality)
-        if not overwrite and target.exists():
+        if target.is_dir():
+            raise ReelsError(f"A folder has the name of this video: {target}. Rename or move it.")
+        if not overwrite and _is_saved(target):
             raise _AlreadySaved(target)
         if not dry_run:
             _check_space(folder, chosen)
@@ -281,7 +297,7 @@ def download(
         # The requested quality is always the first choice, so if it is already here there is
         # nothing to ask the site. Other sizes are only known after reading the formats.
         requested = folder / file_name(link, quality)
-        if not overwrite and requested.exists():
+        if not overwrite and _is_saved(requested):
             raise _AlreadySaved(requested)
 
         for site in (link.url, _MEDIA_SITES[link.platform]):

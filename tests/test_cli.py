@@ -4,7 +4,7 @@ import signal
 import pytest
 
 from reels_downloader import cli, engine, links, media
-from reels_downloader.models import ReelsError, Result, Selection, Status
+from reels_downloader.models import UPDATE_COMMAND, ReelsError, Result, Selection, Status
 
 SHORT = "https://www.youtube.com/shorts/5DKndqOJ0c4"
 REEL = "https://www.facebook.com/reel/1006644072202382"
@@ -121,6 +121,15 @@ def test_doctor_reports_missing_tools(monkeypatch, capsys):
     monkeypatch.setattr(media.shutil, "which", lambda _: None)
     assert cli.main(["--doctor"]) == 2
     assert "missing" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("version", "old"), [("2020.01.01", True), ("2999.01.01", False)])
+def test_doctor_explains_how_to_update_an_old_ytdlp(monkeypatch, capsys, version, old):
+    monkeypatch.setattr("yt_dlp.version.__version__", version)
+    cli.main(["--doctor"])
+    lines = capsys.readouterr().out.splitlines()
+    assert (f"yt-dlp      {version} (old)" in lines) is old
+    assert (UPDATE_COMMAND in lines) is old
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ reels-dl [OPTIONS] URL [URL ...]
 | `--overwrite` | off | Replace existing files instead of skipping them |
 | `--dry-run` | off | Show what would be downloaded, with the expected size if the site gives it |
 | `--json` (Phase 2) | off | Print machine-readable results |
-| `--doctor` | off | Check ffmpeg, the JavaScript runtime and the `yt-dlp` version |
+| `--doctor` | off | Check ffmpeg, the JavaScript runtime and the `yt-dlp` version, and say how to update an old one |
 | `-v`, `--verbose` | off | Show detailed logs |
 | `--version` | | Show the version |
 
@@ -55,7 +55,7 @@ A YouTube link can also name a playlist. Only the video is downloaded, and a lin
 3. **No upscaling.** If the requested quality does not exist, the closest suitable one is saved and the app reports the actual size. This is common on Facebook, where available sizes vary by Reel.
 4. **Original audio language.** YouTube videos can carry many auto-dubbed tracks. A dubbed track must never be saved silently.
 5. **Predictable names:** `{platform}_{id}_{quality}p.mp4`, for example `youtube_5DKndqOJ0c4_720p.mp4`. The quality in the name is the actual one.
-6. **Safe to rerun.** Duplicate links are downloaded once, even when one is a share link, and finished files are skipped. If the requested quality is already saved, the site is not contacted.
+6. **Safe to rerun.** Duplicate links are downloaded once, even when one is a share link, and finished files are skipped. An empty file does not count as finished. If the requested quality is already saved, the site is not contacted.
 7. **Independent links.** One failure does not stop the rest. A summary lists each result.
 8. **One link, one video.** A playlist named in the link is ignored.
 9. **Never fill the disk.** If the expected size is known and cannot fit, the download is refused before it starts.

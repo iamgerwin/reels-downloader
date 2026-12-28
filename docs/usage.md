@@ -27,7 +27,7 @@ Quality refers to the **short side** of the video, so a portrait 720p video is 7
 
 Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was actually saved. For example: `youtube_5DKndqOJ0c4_720p.mp4`.
 
-- If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Share links are the exception, because the app first has to look up which video they lead to. Use `--overwrite` to download it again.
+- If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Share links are the exception, because the app first has to look up which video they lead to. Use `--overwrite` to download it again. An empty file does not count as saved and is replaced.
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
 - If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
@@ -72,7 +72,7 @@ Special characters in a proxy password must be encoded. For example, write `/` a
 - Private and age-restricted videos cannot be downloaded, because logins are not supported yet.
 - Videos are downloaded one at a time, and playlists and channels are not supported.
 - The largest size is 1080p, even if YouTube offers more.
-- Only the download itself continues after a break. If the connection fails while opening a Facebook page, run the command again.
+- Only the download itself continues after a break. If the connection fails while a Facebook video is being looked up, run the command again.
 - Share links do not work through SOCKS proxies.
 - `fb.watch` links often lead to a login page. The full link works better.
 - The app has only been tested on Linux.
@@ -81,7 +81,7 @@ The [plan](implementation-plan.md) shows which of these come next.
 
 ## Troubleshooting
 
-Start with `reels-dl --doctor`, which shows what is installed and what is missing. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
+Start with `reels-dl --doctor`, which shows what is installed, missing or old. Then add `-v` to the failing command for detailed logs and the technical cause. Signed media links are hidden in them.
 
 | Message | What to do |
 | --- | --- |
@@ -91,6 +91,7 @@ Start with `reels-dl --doctor`, which shows what is installed and what is missin
 | `YouTube refused the connection (HTTP 403)` | Your connection is temporarily limited. Wait 20 minutes or more, then try again. If it continues, [update the app](../README.md#update). |
 | `YouTube only offered a limited 360p version` | Usually temporary. Try again later. |
 | `This video needs about ... but only ... is free` | Choose a lower quality with `-q`, or a folder on another disk with `-o`. |
+| `A folder has the name of this video` | Rename or move that folder, or save somewhere else with `-o`. |
 | `ffmpeg and ffprobe are required` | Install ffmpeg with the command shown. |
 | `Node.js 22+ or Deno 2.3+ is required` | Install either one. Bun does not work. |
 | `This video is age-restricted`, `Private video` | These need a login, which is not supported yet. |

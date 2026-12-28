@@ -17,8 +17,8 @@ from yt_dlp.networking.exceptions import (
 )
 from yt_dlp.utils import DownloadError
 
-from reels_downloader import engine
-from reels_downloader.models import Platform, ReelsError, Status, VideoLink
+from reels_downloader import engine, media
+from reels_downloader.models import UPDATE_COMMAND, Platform, ReelsError, Status, VideoLink
 
 SHORT = VideoLink(Platform.YOUTUBE, "5DKndqOJ0c4")
 REEL = VideoLink(Platform.FACEBOOK, "1006644072202382")
@@ -135,8 +135,36 @@ def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, qu
     ],
 )
 def test_any_other_saved_file_does_not_count(fake, tmp_path, name, extra):
-    (tmp_path / name).touch()
+    (tmp_path / name).write_bytes(b"12345")
     assert run(SHORT, tmp_path, dry_run=True, **extra).status is Status.PLANNED
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("quality", [72, 720])  # found before and after asking the site
+def test_empty_file_does_not_count_as_saved(fake, tmp_path, quality):
+    empty = tmp_path / "youtube_5DKndqOJ0c4_72p.mp4"
+    empty.touch()
+    assert run(SHORT, tmp_path, quality, dry_run=True).status is Status.PLANNED
+    assert empty.stat().st_size == 0
+    result = run(SHORT, tmp_path, quality)
+    assert (result.status, result.path) == (Status.SAVED, empty)
+    assert result.size == empty.stat().st_size > 0
+
+
+@pytest.mark.parametrize("extra", [{}, {"overwrite": True}, {"dry_run": True}, {"quality": 72}])
+def test_folder_with_the_name_of_the_video_is_reported_first(fake, tmp_path, extra):
+    folder = tmp_path / "youtube_5DKndqOJ0c4_72p.mp4"
+    folder.mkdir()
+    (folder / "keep").touch()
+    with pytest.raises(ReelsError, match="A folder has the name of this video"):
+        run(SHORT, tmp_path, **extra)
+    assert fake.downloads == 0
+    assert (folder / "keep").exists()
+
+
+def test_folder_with_another_name_is_not_in_the_way(fake, tmp_path):
+    (tmp_path / "youtube_5DKndqOJ0c4_720p.mp4").mkdir()
+    assert run(SHORT, tmp_path, dry_run=True).status is Status.PLANNED
 
 
 @needs_ffmpeg
@@ -305,7 +333,7 @@ def test_invalid_proxy_stops_only_what_needs_the_site(fake, tmp_path, monkeypatc
     with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
         run(link, tmp_path)
     assert fake.options is None
-    (tmp_path / engine.file_name(link, 720)).touch()
+    (tmp_path / engine.file_name(link, 720)).write_bytes(b"12345")
     assert run(link, tmp_path).status is Status.SKIPPED
 
 
@@ -340,8 +368,9 @@ def test_nothing_found_does_not_mention_ytdlp_options(fake, tmp_path):
 def test_hidden_403_is_explained(fake, tmp_path):
     fake.warnings = ["[youtube] x: Unable to download API page: HTTP Error 403: Forbidden"]
     fake.error = "ERROR: [youtube] x: Requested format is not available"
-    with pytest.raises(ReelsError, match="YouTube refused"):
+    with pytest.raises(ReelsError, match="YouTube refused") as caught:
         run(SHORT, tmp_path)
+    assert str(caught.value).endswith(f"\n{UPDATE_COMMAND}")  # on its own line, easy to copy
 
 
 @pytest.mark.parametrize(
@@ -359,6 +388,42 @@ def test_connection_problems_are_explained(fake, tmp_path, cause, shown):
     with pytest.raises(ReelsError, match=shown) as caught:
         run(REEL, tmp_path)
     assert str(cause) not in str(caught.value)
+
+
+HD = {"format_id": "hd", "url": "https://x.fbcdn.net/v.mp4?oh=SECRET", "protocol": "https"}
+AV1 = {**VIDEO, "format_id": "av1", "vcodec": "av01", "acodec": "mp4a.40.2"}
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("others", [[], [AV1]])
+@pytest.mark.parametrize(
+    ("untrusted", "shown"),
+    [(False, "The connection to Facebook failed"), (True, "The secure connection to Facebook")],
+)
+def test_lost_connection_during_the_check_is_never_hidden(
+    fake, tmp_path, monkeypatch, others, dry_run, untrusted, shown
+):
+    """It would otherwise save AV1 without a word, or claim that there is no video."""
+
+    def probe(_):
+        raise media.ConnectionLost("Connection refused", untrusted=untrusted)
+
+    monkeypatch.setattr(engine.media, "probe", probe)
+    fake.formats = [HD, *others]
+    with pytest.raises(ReelsError, match=shown) as caught:
+        run(REEL, tmp_path, dry_run=dry_run)
+    assert "Connection refused" in str(caught.value.__cause__)
+    assert fake.downloads == 0
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_format_that_cannot_be_read_is_left_out(fake, tmp_path, monkeypatch):
+    def probe(_):
+        raise ReelsError("ffprobe could not read the video.")
+
+    monkeypatch.setattr(engine.media, "probe", probe)
+    fake.formats = [HD, AV1]
+    assert run(REEL, tmp_path, dry_run=True).selection.video["format_id"] == "av1"
 
 
 @pytest.mark.parametrize(
