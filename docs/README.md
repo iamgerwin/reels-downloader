@@ -23,7 +23,7 @@ This folder is the source of truth for plans and decisions. Update the relevant 
 
 Research date: 2026-12-28 (both rounds).
 
-## After a release or notable run
+## After a release, review or notable run
 
 Add an entry to [retrospective.md](retrospective.md): what went well, what went wrong and why, what to keep, and what to improve. Then move lasting rules to the decisions and architecture, and scheduled work to the plan.
 

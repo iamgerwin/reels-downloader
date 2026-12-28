@@ -29,7 +29,7 @@ Also checked: Ctrl-C leaves no partial files, verbose logs contain no signed lin
 
 ## 0.0.2: Fixes from first real use (done 2026-12-28)
 
-The reasons are in the [retrospective](retrospective.md#2026-12-28-first-real-use-of-001).
+The reasons are in the [retrospective](retrospective.md), under the first real use of 0.0.1 and the review of 0.0.2.
 
 **Done when**
 
@@ -37,6 +37,8 @@ The reasons are in the [retrospective](retrospective.md#2026-12-28-first-real-us
 - [x] A download that breaks halfway continues where it stopped
 - [x] A segmented video with a missing piece is never saved
 - [x] Connection problems are explained without technical text, which `--verbose` still shows
+- [x] Each retry is announced, also without `--verbose`
+- [x] An invalid proxy setting is refused without showing any of it
 
 ## Phase 2: Reliability
 

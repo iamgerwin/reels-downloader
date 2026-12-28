@@ -1,6 +1,6 @@
 # Retrospective
 
-What real use taught us, newest first. Add an entry after each release or notable run.
+What real use and reviews taught us, newest first. Add an entry after each release, review or notable run.
 
 Each entry records what was true at the time and is not rewritten later. Rules that come out of it belong in [decisions.md](decisions.md) and [architecture.md](architecture.md), and scheduled work in the [plan](implementation-plan.md). Only the [open items](#open-items) and [edge cases](#edge-cases-and-assumptions) below are kept up to date.
 
@@ -9,11 +9,13 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Item | Why | Status |
 | --- | --- | --- |
 | Retry connection errors while reading a Facebook page | Only the download itself is retried, so a short break at the start still fails the video | Phase 2 |
+| Say so when the connection is lost while checking Facebook's H.264 file | The app quietly falls back to AV1, or reports that no video was found | Proposed |
+| Do not count an empty file, or a folder, as a saved video | Only the name is checked | Proposed |
 | Run both sites side by side | Most of the waiting is for the network | Phase 2 |
 | Scheduled check against live videos | One day of testing says nothing about next month | Phase 3 |
 | `--log-file` option with timestamps | Logs for this review had to be captured by hand | Proposed |
 | Remember when the requested quality does not exist | Would let a 540p file saved for a 480p request be skipped offline too | Proposed |
-| Test a full disk | The app should fail cleanly, but this has never been tried | Proposed |
+| Test a disk that is actually full | A limit on file size fails cleanly and leaves nothing behind, but that is only similar | Proposed |
 
 *Proposed* items need the owner's decision before they enter the plan.
 
@@ -26,13 +28,37 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Share link, site is unreachable | Fails, because the video ID is unknown | Known limit |
 | A file has the right name but was damaged or replaced later | Trusts the name. `--overwrite` downloads it again | Assumption |
 | Connection breaks during a download | Continues where it stopped, up to 3 times | Tested |
-| The site does not support continuing | `yt-dlp` starts the file again | From its code, not tested |
-| A signed media link expires during a long download | Reports a 403. Running the command again gets a new link | Assumption |
+| The site does not support continuing | `yt-dlp` starts the file again | Tested |
+| A signed media link expires during a long download | Reports a 403 without trying further. Running the command again gets a new link | Tested, except the new link |
 | A piece of a segmented video is missing | Fails and saves nothing | Tested |
-| The certificate is not trusted | Fails at once with its own message, and never retries | Tested |
+| The certificate is not trusted | Never accepts it, and says why. Tries once, except for YouTube pages, which `yt-dlp` tries 8 times | Tested |
+| The proxy setting is not a valid address | Refuses it before contacting the site, and never quotes it | Tested |
+| The server stops answering during a download | Says so and tries again, then gives up after about 90 seconds | Tested |
 | A Short has one audio language, not marked as original | Accepts it, since there is no other to confuse it with | Seen in real use |
 | YouTube returns incomplete page data | `yt-dlp` reads it again. The warning shows only with `-v` | Seen in real use |
-| Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | From the code, not tested |
+| Two runs save the same video at once | Each uses its own hidden folder, and the last to finish wins | Tested |
+
+## 2026-12-28: review of 0.0.2
+
+The fixes for 0.0.2 were compared with 0.0.1 under the same failures before merging. The [review](https://github.com/iamgerwin/reels-downloader/pull/3#issuecomment-8134559583) has the full comparison.
+
+**What went well**
+
+- Running both versions side by side showed two things that had become worse. The tests alone showed neither.
+- Adding deliberate bugs found a gap in the tests.
+
+**What went wrong**
+
+| Problem | Cause |
+| --- | --- |
+| A mistyped proxy port was blamed on the share link | The fix for one invalid address caught another kind too |
+| Giving up on a silent server went from 20 to 90 seconds, with nothing on screen | Retries were tested for their result, not for what the user sees |
+| "Never retried" was marked as tested, but is wrong for YouTube pages | It was tested for one site and written down for both |
+| The review said a proxy password is never shown. It could be | Only simple passwords were tried. This was already so in 0.0.1 |
+
+**What to keep:** comparing with the released version, and testing the tests with deliberate bugs.
+
+**What to improve:** claim only what was measured, and for which site. Try unusual values wherever a secret is involved.
 
 ## 2026-12-28: first real use of 0.0.1
 
