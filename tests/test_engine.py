@@ -178,6 +178,14 @@ def test_dry_run_writes_nothing(fake, tmp_path):
     assert not (tmp_path / "later").exists()
 
 
+@pytest.mark.parametrize(("link", "name"), [(SHORT, "720p"), (REEL, "546p")])
+def test_only_youtube_is_measured_by_its_frame(fake, tmp_path, link, name):
+    fake.formats = [{**VIDEO, "width": 1280, "height": 546}, AUDIO]
+    result = run(link, tmp_path, dry_run=True)
+    assert result.path.name.endswith(f"_{name}.mp4")
+    assert (result.selection.width, result.selection.height) == (1280, 546)
+
+
 def test_ytdlp_is_restricted(fake, tmp_path):
     run(SHORT, tmp_path, dry_run=True)
     assert fake.options["allowed_extractors"] == ["youtube", "facebook", "facebook:reel"]

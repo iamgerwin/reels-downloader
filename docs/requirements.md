@@ -51,7 +51,7 @@ A YouTube link can also name a playlist. Only the video is downloaded, and a lin
 ## Output rules
 
 1. **MP4 with video and, if the source has it, audio.** H.264 video and AAC audio are preferred because they play almost everywhere. Some Reels are silent; those are saved with a note.
-2. **Quality means the short side.** Most of these videos are portrait, so 720p is 720x1280. Square videos work the same way. See [quality selection](architecture.md#quality-selection).
+2. **Quality means the short side.** Reels and Shorts are portrait, so 720p is 720x1280, and regular videos are landscape, so it is 1280x720. Square videos work the same way. For wide films on YouTube, it is the size YouTube itself calls 720p. See [quality selection](architecture.md#quality-selection).
 3. **No upscaling.** If the requested quality does not exist, the closest suitable one is saved and the app reports the actual size. This is common on Facebook, where available sizes vary by Reel.
 4. **Original audio language.** Shorts can carry many auto-dubbed tracks. A dubbed track must never be saved silently.
 5. **Predictable names:** `{platform}_{id}_{quality}p.mp4`, for example `youtube_5DKndqOJ0c4_720p.mp4`. The quality in the name is the actual one.

@@ -44,6 +44,8 @@ _MEDIA_SITES = {
     Platform.YOUTUBE: "https://www.googlevideo.com",
     Platform.FACEBOOK: "https://www.fbcdn.net",
 }
+# YouTube names sizes after a 16:9 frame. Facebook has no such names (decision 32).
+_MEASURES = {Platform.YOUTUBE: formats.frame_size, Platform.FACEBOOK: formats.short_side}
 _LIMITED_FORMAT = "18"  # YouTube's basic 360p file, often dubbed
 _DOWNLOAD_RETRIES = 3
 
@@ -197,7 +199,8 @@ def download(
     def choose(context: dict[str, Any]) -> Iterator[dict[str, Any]]:
         nonlocal chosen
         available = list(context["formats"])
-        chosen = formats.select(available, quality, _probe_unknown(available))
+        measure = _MEASURES[link.platform]
+        chosen = formats.select(available, quality, _probe_unknown(available), measure)
         if chosen is None:
             return
         if _is_limited(link, chosen, quality):

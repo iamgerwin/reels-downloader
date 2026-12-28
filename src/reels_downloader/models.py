@@ -85,15 +85,12 @@ class Selection:
     audio: dict[str, Any] | None
     width: int
     height: int
+    quality: int  # the number in names such as 720p
     codec: str
     has_audio: bool
     language: str | None
     # False when several languages are offered and none is marked as the original.
     language_confirmed: bool = True
-
-    @property
-    def quality(self) -> int:
-        return min(self.width, self.height)
 
     def as_format(self) -> dict[str, Any]:
         """The value yt-dlp expects back from a format selection function."""

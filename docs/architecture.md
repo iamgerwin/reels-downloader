@@ -56,9 +56,16 @@ Facebook's `facebook.com/share/...` links redirect to the full link. The app res
 
 ## Quality selection
 
-For each video format, `short_side = min(width, height)`. If Facebook gives no dimensions, read them with `ffprobe` first. Never assume a size from the names `sd` and `hd`: one tested Reel's `hd` was 480p.
+Every video format gets one size, the number in names such as 720p:
 
-1. Keep formats where `short_side <= requested x 1.15`.
+| Site | Size | Example |
+| --- | --- | --- |
+| YouTube | The short side of the 16:9 frame the video fits in, upright or on its side | 1280x546 is 720p |
+| Facebook | The short side of the video | 720x1280 is 720p |
+
+For normal upright and landscape videos both give the same number. They differ for wide films, where YouTube fills the width of the frame and leaves the height smaller. If Facebook gives no dimensions, read them with `ffprobe` first. Never assume a size from the names `sd` and `hd`: one tested Reel's `hd` was 480p.
+
+1. Keep formats where `size <= requested x 1.15`.
 2. Choose the size closest to the request.
 3. If nothing qualifies, use the smallest size available.
 4. Within that size, choose by this order:

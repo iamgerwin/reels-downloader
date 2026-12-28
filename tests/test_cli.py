@@ -13,7 +13,8 @@ REEL_LINK = links.parse_link(REEL)
 
 
 def selection(width=720, height=1280, codec="H.264", has_audio=True, language=None):
-    return Selection({"format_id": "x"}, None, width, height, codec, has_audio, language)
+    size = min(width, height)
+    return Selection({"format_id": "x"}, None, width, height, size, codec, has_audio, language)
 
 
 @pytest.fixture
@@ -171,7 +172,7 @@ def test_stop_request_exits_normally_and_restores_the_handler():
 
 
 def test_unconfirmed_language_is_mentioned():
-    chosen = Selection({"format_id": "x"}, None, 720, 1280, "H.264", True, "ar", False)
+    chosen = Selection({"format_id": "x"}, None, 720, 1280, 720, "H.264", True, "ar", False)
     text = cli._describe(Result(Status.SAVED, "x", selection=chosen), 720)
     assert "could not confirm" in text
 
