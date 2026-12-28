@@ -115,11 +115,12 @@ def test_skips_then_overwrites(fake, tmp_path):
 
 
 @pytest.mark.parametrize("dry_run", [True, False])
-def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, dry_run):
-    saved = tmp_path / "youtube_5DKndqOJ0c4_720p.mp4"
+@pytest.mark.parametrize("quality", [480, 720, 1080])
+def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, quality, dry_run):
+    saved = tmp_path / f"youtube_5DKndqOJ0c4_{quality}p.mp4"
     saved.write_bytes(b"12345")
     fake.error = "ERROR: the site was contacted"
-    result = run(SHORT, tmp_path, dry_run=dry_run)
+    result = run(SHORT, tmp_path, quality, dry_run=dry_run)
     assert (result.status, result.path, result.size) == (Status.SKIPPED, saved, 5)
     assert fake.options is None
 
@@ -129,6 +130,7 @@ def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, dr
     [
         ("youtube_5DKndqOJ0c4_720p.mp4", {"overwrite": True}),
         ("youtube_5DKndqOJ0c4_480p.mp4", {}),
+        ("youtube_5DKndqOJ0c4_720p.mp4", {"quality": 1080}),
         ("facebook_5DKndqOJ0c4_720p.mp4", {}),
     ],
 )
