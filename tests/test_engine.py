@@ -370,11 +370,13 @@ def unreliable(monkeypatch, serve, tmp_path):
 
 @needs_ffmpeg
 def test_broken_download_resumes_where_it_stopped(unreliable, tmp_path):
-    assert run(REEL, tmp_path / "out").status is Status.SAVED
+    notices = []
+    assert run(REEL, tmp_path / "out", notify=notices.append).status is Status.SAVED
     first, second = unreliable.starts
     assert first == 0
     assert second > 0
     assert unreliable.waits == (1,)
+    assert notices == ["The download was interrupted. Trying again (1/3)..."]
 
 
 @needs_ffmpeg

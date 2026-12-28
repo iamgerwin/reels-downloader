@@ -206,6 +206,11 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
         else:
             _say(f"{prefix} {item}")
             line = _ProgressLine()
+
+            def notify(message: str, line: _ProgressLine = line) -> None:
+                line.clear()
+                _error(f"  {message}")
+
             try:
                 result = download(
                     item,
@@ -215,6 +220,7 @@ def _run(args: argparse.Namespace, runtimes: dict[str, str]) -> int:
                     overwrite=args.overwrite,
                     dry_run=args.dry_run,
                     progress=line.update,
+                    notify=notify,
                     log=(lambda message: _error(f"  {message}")) if args.verbose else None,
                 )
             except ReelsError as error:

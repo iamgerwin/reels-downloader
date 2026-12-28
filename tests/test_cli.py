@@ -77,6 +77,22 @@ def test_technical_cause_is_shown_only_with_verbose(calls, tmp_path, monkeypatch
     assert "SECRET" not in error
 
 
+def test_retry_is_announced_without_verbose(calls, tmp_path, monkeypatch, capsys):
+    good = engine.download
+
+    def interrupted(*args, **extra):
+        extra["progress"](1, 4)
+        extra["notify"]("Trying again")
+        return good(*args, **extra)
+
+    monkeypatch.setattr(engine, "download", interrupted)
+    monkeypatch.setattr(cli.sys.stderr, "isatty", lambda: True, raising=False)
+    assert cli.main([REEL, "-o", str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "\r\033[K  Trying again\n" in captured.err  # on a line of its own
+    assert "Trying again" not in captured.out
+
+
 @pytest.mark.parametrize("arguments", [[], ["-q", "999", SHORT], ["--nope", SHORT]])
 def test_invalid_usage_exits_2(arguments, calls):
     with pytest.raises(SystemExit) as stopped:

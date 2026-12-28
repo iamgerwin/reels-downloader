@@ -93,6 +93,8 @@ Size takes priority over codec. The app reports when a file uses AV1 or VP9.
 
 If the connection breaks while a file is downloading, `yt-dlp` continues from where it stopped, up to 3 times, after waiting 1, 2 and then 4 seconds. Server errors (HTTP 5xx) are treated the same way. Refused requests, such as a 403, and untrusted certificates are not retried.
 
+Each retry is announced on standard error, also without `--verbose`. A server that stops answering is given 20 seconds per attempt, so giving up takes up to about 90 seconds.
+
 This must be set explicitly: the `yt-dlp` command retries 10 times by default, but the library does not retry at all.
 
 ### Refused requests

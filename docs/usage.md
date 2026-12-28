@@ -28,7 +28,7 @@ Files are named `{platform}_{id}_{quality}p.mp4`, using the quality that was act
 - If the requested quality is already saved, the link is skipped without contacting the site, so this also works offline. Use `--overwrite` to download it again.
 - If the requested quality does not exist and a different size was saved, the app has to ask the site before it can skip the link.
 - Each file is checked before it gets its final name, so a file you can see is complete.
-- If the connection breaks during a download, the app waits a moment and continues where it stopped, up to three times.
+- If the connection breaks during a download, the app says so, waits a moment and continues where it stopped, up to three times. If the connection stays silent, giving up can take about 90 seconds per link.
 - During a download, a hidden `.reels-dl-...` folder holds the partial files. It is removed afterwards. If the computer loses power or the app is force-killed, you can delete that folder yourself.
 
 ## Audio

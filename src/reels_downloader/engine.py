@@ -113,11 +113,6 @@ def file_name(link: VideoLink, quality: int) -> str:
     return f"{link.platform}_{link.id}_{quality}p.mp4"
 
 
-def _retry_wait(n: int) -> int:
-    """Seconds to wait before resuming a broken download: 1, 2, then 4. yt-dlp passes n by name."""
-    return 2**n
-
-
 def _is_connection_problem(text: str, cause: object) -> bool:
     if isinstance(cause, TransportError):
         return True
@@ -192,6 +187,7 @@ def download(
     overwrite: bool = False,
     dry_run: bool = False,
     progress: Progress | None = None,
+    notify: Log | None = None,
     log: Log | None = None,
 ) -> Result:
     """Download one video. Raises ReelsError if it cannot be saved correctly."""
@@ -221,6 +217,12 @@ def download(
             total = status.get("total_bytes") or status.get("total_bytes_estimate")
             progress(status.get("downloaded_bytes") or 0, int(total) if total else None)
 
+    def wait(n: int) -> int:
+        """Seconds until a broken download resumes: 1, 2, then 4. yt-dlp passes n by name."""
+        if notify:
+            notify(f"The download was interrupted. Trying again ({n + 1}/{_DOWNLOAD_RETRIES})...")
+        return 2**n
+
     options: dict[str, Any] = {
         "logger": logger,
         "noprogress": True,
@@ -231,7 +233,7 @@ def download(
         # yt-dlp's command retries broken downloads, but its library does not unless told to.
         # Refused requests (HTTP 403) are not repeated.
         "retries": _DOWNLOAD_RETRIES,
-        "retry_sleep_functions": {"http": _retry_wait},
+        "retry_sleep_functions": {"http": wait},
         # A missing piece of a segmented video would otherwise be left out without an error, and
         # the gap keeps its timing, so the duration check cannot notice it.
         "skip_unavailable_fragments": False,
