@@ -117,6 +117,11 @@ def file_name(link: VideoLink, quality: int) -> str:
     return f"{link.platform}_{link.id}_{quality}p.mp4"
 
 
+def _is_saved(path: Path) -> bool:
+    """True if a video is already there. An empty file is not one, so it is simply replaced."""
+    return path.is_file() and path.stat().st_size > 0
+
+
 def _is_connection_problem(text: str, cause: object) -> bool:
     if isinstance(cause, TransportError):
         return True
@@ -241,7 +246,9 @@ def download(
         if chosen is None:
             return
         target = folder / file_name(link, chosen.quality)
-        if not overwrite and target.exists():
+        if target.is_dir():
+            raise ReelsError(f"A folder has the name of this video: {target}. Rename or move it.")
+        if not overwrite and _is_saved(target):
             raise _AlreadySaved(target)
         if not dry_run:
             _check_space(folder, chosen)
@@ -289,7 +296,7 @@ def download(
         # The requested quality is always the first choice, so if it is already here there is
         # nothing to ask the site. Other sizes are only known after reading the formats.
         requested = folder / file_name(link, quality)
-        if not overwrite and requested.exists():
+        if not overwrite and _is_saved(requested):
             raise _AlreadySaved(requested)
 
         for site in (link.url, _MEDIA_SITES[link.platform]):

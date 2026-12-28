@@ -24,6 +24,8 @@ File names contain the quality that was actually saved, which is normally known 
 
 If a different size was saved, such as 540p for a 480p request, the app still has to read the formats before it can skip the video.
 
+Only a file with something in it counts. An empty one is replaced, because there is nothing to lose. A folder with that name is never touched: the video fails before the download starts. The content of a file is not checked again.
+
 ### One pass only
 
 Selection runs as a function passed to `yt-dlp`'s `format` option. Do not read the formats first and then reuse that data with a different format: in testing this made Facebook's `hd` file fail with 403 every time, while the single pass worked every time.

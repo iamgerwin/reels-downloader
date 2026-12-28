@@ -30,6 +30,8 @@ Each entry records what was true at the time and is not rewritten later. Rules t
 | Different size is saved, site is unreachable | Fails, because the available sizes are unknown | Known limit |
 | Share link, site is unreachable | Fails, because the video ID is unknown | Known limit |
 | A file has the right name but was damaged or replaced later | Trusts the name. `--overwrite` downloads it again | Assumption |
+| An empty file has the right name | Replaces it, also without `--overwrite` | Tested |
+| A folder has the right name | Fails before the download and leaves the folder alone | Tested |
 | Connection breaks during a download | Continues where it stopped, up to 3 times | Tested |
 | The site does not support continuing | `yt-dlp` starts the file again | Tested |
 | A signed media link expires during a long download | Reports a 403 without trying further. Running the command again gets a new link | Tested, except the new link |

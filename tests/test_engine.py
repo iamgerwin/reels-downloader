@@ -135,8 +135,36 @@ def test_saved_quality_is_skipped_without_contacting_the_site(fake, tmp_path, qu
     ],
 )
 def test_any_other_saved_file_does_not_count(fake, tmp_path, name, extra):
-    (tmp_path / name).touch()
+    (tmp_path / name).write_bytes(b"12345")
     assert run(SHORT, tmp_path, dry_run=True, **extra).status is Status.PLANNED
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("quality", [72, 720])  # found before and after asking the site
+def test_empty_file_does_not_count_as_saved(fake, tmp_path, quality):
+    empty = tmp_path / "youtube_5DKndqOJ0c4_72p.mp4"
+    empty.touch()
+    assert run(SHORT, tmp_path, quality, dry_run=True).status is Status.PLANNED
+    assert empty.stat().st_size == 0
+    result = run(SHORT, tmp_path, quality)
+    assert (result.status, result.path) == (Status.SAVED, empty)
+    assert result.size == empty.stat().st_size > 0
+
+
+@pytest.mark.parametrize("extra", [{}, {"overwrite": True}, {"dry_run": True}, {"quality": 72}])
+def test_folder_with_the_name_of_the_video_is_reported_first(fake, tmp_path, extra):
+    folder = tmp_path / "youtube_5DKndqOJ0c4_72p.mp4"
+    folder.mkdir()
+    (folder / "keep").touch()
+    with pytest.raises(ReelsError, match="A folder has the name of this video"):
+        run(SHORT, tmp_path, **extra)
+    assert fake.downloads == 0
+    assert (folder / "keep").exists()
+
+
+def test_folder_with_another_name_is_not_in_the_way(fake, tmp_path):
+    (tmp_path / "youtube_5DKndqOJ0c4_720p.mp4").mkdir()
+    assert run(SHORT, tmp_path, dry_run=True).status is Status.PLANNED
 
 
 @needs_ffmpeg
@@ -305,7 +333,7 @@ def test_invalid_proxy_stops_only_what_needs_the_site(fake, tmp_path, monkeypatc
     with pytest.raises(ReelsError, match="The proxy setting is not a valid address"):
         run(link, tmp_path)
     assert fake.options is None
-    (tmp_path / engine.file_name(link, 720)).touch()
+    (tmp_path / engine.file_name(link, 720)).write_bytes(b"12345")
     assert run(link, tmp_path).status is Status.SKIPPED
 
 
