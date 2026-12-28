@@ -19,6 +19,12 @@ REEL = VideoLink(Platform.FACEBOOK, "1006644072202382")
         ("https://m.youtube.com/shorts/5DKndqOJ0c4?feature=share", SHORT),
         ("https://youtu.be/5DKndqOJ0c4?si=abc", SHORT),
         ("youtube.com/shorts/5DKndqOJ0c4/", SHORT),
+        ("https://www.youtube.com/watch?v=5DKndqOJ0c4", SHORT),
+        ("https://m.youtube.com/watch?v=5DKndqOJ0c4&pp=abc&t=42s", SHORT),
+        ("https://music.youtube.com/watch?v=5DKndqOJ0c4&si=abc", SHORT),
+        ("https://www.youtube.com/watch?list=PL123&index=2&v=5DKndqOJ0c4", SHORT),
+        ("https://www.youtube.com/live/5DKndqOJ0c4?si=abc", SHORT),
+        ("https://youtu.be/5DKndqOJ0c4?list=PL123", SHORT),
         ("https://www.facebook.com/reel/1006644072202382", REEL),
         ("https://m.facebook.com/reel/1006644072202382/?s=single_unit", REEL),
         ("https://www.facebook.com/watch/?v=1006644072202382", REEL),
@@ -47,6 +53,13 @@ def test_accepts_documented_forms(text, expected):
         "https://www.youtube.com/@NASA/shorts",
         "https://www.youtube.com/shorts/tooshort",
         "https://www.youtube.com/playlist?list=PL123",
+        "https://www.youtube.com/watch?list=PL123",
+        "https://www.youtube.com/watch?v=tooshort",
+        "https://www.youtube.com/watch?v=5DKndqOJ0c4/../x",
+        "https://www.youtube.com/watch/5DKndqOJ0c4",
+        "https://www.youtube.com/live/",
+        "https://www.youtube.com/@NASA/live",
+        "https://www.youtube.com.evil.example/watch?v=5DKndqOJ0c4",
         "https://www.facebook.com/somepage",
         "https://www.facebook.com/reel/../../etc/passwd",
         "https://www.facebook.com/watch/?v=abc",
@@ -66,6 +79,13 @@ def test_rejects_everything_else(text):
 def test_clean_url_has_no_tracking():
     link = links.parse_link("https://m.facebook.com/reel/1006644072202382/?mibextid=abc")
     assert link.url == "https://www.facebook.com/reel/1006644072202382"
+
+
+def test_every_form_of_a_youtube_link_is_the_same_video():
+    forms = ("shorts/5DKndqOJ0c4", "live/5DKndqOJ0c4", "watch?v=5DKndqOJ0c4&list=PL123")
+    found = {links.parse_link(f"https://www.youtube.com/{form}") for form in forms}
+    assert found == {SHORT}
+    assert "PL123" not in SHORT.url
 
 
 def follow(hops):

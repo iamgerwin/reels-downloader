@@ -50,6 +50,8 @@ class VideoLink:
     def url(self) -> str:
         """A clean link built from the ID, without tracking parameters."""
         if self.platform is Platform.YOUTUBE:
+            # yt-dlp only takes the ID from this, so it works for regular videos too. Unlike a
+            # watch link, it keeps the ID visible in logs, where everything after a ? is hidden.
             return f"https://www.youtube.com/shorts/{self.id}"
         return f"https://www.facebook.com/reel/{self.id}"
 

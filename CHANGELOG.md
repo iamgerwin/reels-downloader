@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Download regular YouTube videos, not only Shorts: `youtube.com/watch?v=ID` links and, for streams that have ended, `youtube.com/live/ID`. If the link also names a playlist, only the one video is downloaded.
+
 ## [0.0.2] - 2026-12-28
 
 Fixes from the [first real use](docs/retrospective.md#2026-12-28-first-real-use-of-001) of 0.0.1. The known limitations of 0.0.1 still apply.

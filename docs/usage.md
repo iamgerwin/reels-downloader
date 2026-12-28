@@ -6,12 +6,14 @@ To install or update the app, see the [README](../README.md#install).
 
 | Site | Links |
 | --- | --- |
-| YouTube | `youtube.com/shorts/ID`, `youtu.be/ID` |
+| YouTube videos | `youtube.com/watch?v=ID`, `youtu.be/ID` |
+| YouTube Shorts | `youtube.com/shorts/ID` |
+| YouTube streams that have ended | `youtube.com/live/ID` |
 | Facebook | `facebook.com/reel/ID`, `facebook.com/watch/?v=ID` |
 | Facebook share links | `facebook.com/share/r/CODE`, `facebook.com/share/v/CODE` |
 | Best effort | `fb.watch/CODE`, which often leads to a login page |
 
-Mobile links and extra tracking parameters are fine. Profiles, playlists, channels and other sites are rejected.
+Mobile links and extra tracking parameters are fine. If a YouTube link also names a playlist, only the one video is downloaded. Profiles, channels, links to a playlist alone, and other sites are rejected.
 
 ## Quality
 

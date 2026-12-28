@@ -2,7 +2,7 @@
 
 ## Goal
 
-Pass one or more Facebook Reel or YouTube Shorts links to a command and get one playable MP4 per link in a local folder.
+Pass one or more Facebook Reel, YouTube Shorts or regular YouTube video links to a command and get one playable MP4 per link in a local folder.
 
 ## Command
 
@@ -31,6 +31,9 @@ Exit codes: `0` every link succeeded or was skipped, `1` at least one failed (in
 
 | Form | Status |
 | --- | --- |
+| `youtube.com/watch?v=ID` | Tested |
+| `m.youtube.com/watch?v=ID`, `music.youtube.com/watch?v=ID` | Tested |
+| `youtube.com/live/ID` | Tested, for streams that have ended |
 | `youtube.com/shorts/ID` | Tested |
 | `m.youtube.com/shorts/ID?feature=share` | Tested |
 | `youtu.be/ID` | Tested |
@@ -42,6 +45,8 @@ Exit codes: `0` every link succeeded or was skipped, `1` at least one failed (in
 | `fb.watch/CODE` | Best effort: both links tried led to a login page |
 
 Share links are [resolved to the full link](architecture.md#share-links) first. Any other site is rejected.
+
+A YouTube link can also name a playlist. Only the video is downloaded, and a link that names nothing but a playlist is rejected.
 
 ## Output rules
 

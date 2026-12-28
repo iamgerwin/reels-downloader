@@ -15,8 +15,9 @@ from .models import Platform, ReelsError, ShareLink, VideoLink, connection_probl
 from .proxy import https_proxy
 
 ACCEPTED_FORMS = (
-    "youtube.com/shorts/ID, youtu.be/ID, facebook.com/reel/ID, facebook.com/watch/?v=ID, "
-    "facebook.com/share/r/CODE, facebook.com/share/v/CODE or fb.watch/CODE"
+    "youtube.com/watch?v=ID, youtube.com/shorts/ID, youtube.com/live/ID, youtu.be/ID, "
+    "facebook.com/reel/ID, facebook.com/watch/?v=ID, facebook.com/share/r/CODE, "
+    "facebook.com/share/v/CODE or fb.watch/CODE"
 )
 
 _YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -52,9 +53,14 @@ def parse_link(text: str) -> VideoLink | ShareLink:
         raise _unsupported(text)
     path = [piece for piece in parts.path.split("/") if piece]
 
-    if _is_host(host, "youtube.com") and len(path) == 2 and path[0] == "shorts":
-        if _YOUTUBE_ID.fullmatch(path[1]):
-            return VideoLink(Platform.YOUTUBE, path[1])
+    if _is_host(host, "youtube.com"):
+        video_id = ""
+        if path == ["watch"]:  # may also name a playlist, which is ignored (decision 34)
+            video_id = parse_qs(parts.query).get("v", [""])[0]
+        elif len(path) == 2 and path[0] in ("shorts", "live"):
+            video_id = path[1]
+        if _YOUTUBE_ID.fullmatch(video_id):
+            return VideoLink(Platform.YOUTUBE, video_id)
     elif host == "youtu.be" and len(path) == 1:
         if _YOUTUBE_ID.fullmatch(path[0]):
             return VideoLink(Platform.YOUTUBE, path[0])
